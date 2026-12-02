@@ -54,6 +54,17 @@ def truncate_final_journal_record(report, destination):
 
 
 class TestStructuredFileReports(TestCase):
+    def test_existing_json_without_results_is_rejected_before_scanning(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = os.path.join(directory, "other.json")
+            Path(destination).write_text('{"config": true}', encoding="utf-8")
+
+            report = JSONReport()
+            with self.assertRaises(FileExistsException):
+                report.initiate(destination)
+
+            self.assertEqual(Path(destination).read_text(encoding="utf-8"), '{"config": true}')
+
     def test_truncated_final_record_recovers_only_complete_entries(self):
         with tempfile.TemporaryDirectory() as directory:
             for report_class, extension in STRUCTURED_REPORTS:
