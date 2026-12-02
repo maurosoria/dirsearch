@@ -1,5 +1,6 @@
 import os
 import tempfile
+import time
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import AsyncMock, Mock, patch
@@ -126,6 +127,7 @@ class TestControllerExecutionConfig(TestCase):
                     targets = []
 
                     def prepare(controller, *_args):
+                        controller.start_time = time.time()
                         controller._options.update(
                             request_backend=backend, async_mode=async_mode,
                             thread_count=3, delay=0.125, max_time=30, target_max_time=4,
