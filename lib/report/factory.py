@@ -16,12 +16,15 @@
 #
 #  Author: Mauro Soria
 
+import errno
 import hashlib
 import json
 import os
 import sqlite3
 import threading
+import time
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from lib.core.decorators import locked
@@ -53,6 +56,48 @@ SQL_CONNECTION_ERRORS = (
     sqlite3.DatabaseError,
     InvalidURLException,
 )
+
+
+@contextmanager
+def _structured_report_file_lock(file):
+    """Serialize journal and snapshot changes across scan processes."""
+    lock_path = f"{StructuredFileReportMixin.journal_path(file)}.lock"
+    handle = os.fdopen(os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600), "r+b")
+    deadline = time.monotonic() + 10
+    acquired = False
+    try:
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                acquired = True
+                break
+            except OSError as error:
+                if error.errno not in (errno.EACCES, errno.EAGAIN):
+                    raise
+                if time.monotonic() >= deadline:
+                    raise FileExistsException(
+                        f"Output file {file} is being used by another scan"
+                    ) from error
+                time.sleep(0.05)
+        yield
+    finally:
+        try:
+            if acquired:
+                if os.name == "nt":
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle, fcntl.LOCK_UN)
+        finally:
+            handle.close()
 
 
 class BaseReport(ABC):
@@ -132,6 +177,12 @@ class StructuredFileReportMixin(FileReportMixin):
     def __init__(self, *, metadata: RunMetadata | None = None):
         super().__init__(metadata=metadata)
         self._report_states: dict[str, _StructuredReportState] = {}
+        self._report_versions = {}
+
+    @staticmethod
+    def _report_version(file):
+        info = os.stat(file)
+        return info.st_ino, info.st_size, info.st_mtime_ns
 
     @staticmethod
     def journal_path(file):
@@ -408,10 +459,14 @@ class StructuredFileReportMixin(FileReportMixin):
 
     @locked
     def initiate(self, file):
+        FileUtils.create_dir(FileUtils.parent(file))
+        with _structured_report_file_lock(file):
+            self._initiate_unlocked(file)
+
+    def _initiate_unlocked(self, file):
         if file in self._report_states:
             return
 
-        FileUtils.create_dir(FileUtils.parent(file))
         try:
             if FileUtils.exists(file) and not FileUtils.is_empty(file):
                 data = self.parse(file)
@@ -439,6 +494,7 @@ class StructuredFileReportMixin(FileReportMixin):
             raise FileExistsException(f"Output file {file} already exists") from error
 
         self._report_states[file] = state
+        self._report_versions[file] = self._report_version(file)
 
     def save_entry(self, file, entry):
         try:
@@ -446,18 +502,33 @@ class StructuredFileReportMixin(FileReportMixin):
         except KeyError as error:
             raise RuntimeError(f"Report was not initiated: {file}") from error
 
-        self._append_journal_record(
-            file,
-            state,
-            {"entry": entry, "kind": "result"},
-        )
-        state.journal_entries += 1
+        with _structured_report_file_lock(file):
+            if (
+                not FileUtils.exists(self.journal_path(file))
+                and self._report_version(file) != self._report_versions[file]
+            ):
+                state = _StructuredReportState(
+                    journal_base_hash=self._state_hash(self.parse(file))
+                )
+                self._report_states[file] = state
+                self._report_versions[file] = self._report_version(file)
+            self._append_journal_record(
+                file,
+                state,
+                {"entry": entry, "kind": "result"},
+            )
+            state.journal_entries += 1
 
     def _compact(self, file, state):
         journal = self.journal_path(file)
         if not FileUtils.exists(journal):
             if state.journal_entries or state.applied_entries:
-                raise OSError(f"Structured report journal disappeared: {journal}")
+                data = self.parse(file)
+                if self._state_hash(data) == state.journal_base_hash:
+                    raise OSError(f"Structured report journal disappeared: {journal}")
+                state.journal_base_hash = self._state_hash(data)
+                state.journal_entries = 0
+                state.applied_entries = 0
             return
 
         data = self.parse(file)
@@ -506,7 +577,9 @@ class StructuredFileReportMixin(FileReportMixin):
         first_error = None
         for file, state in self._report_states.items():
             try:
-                self._compact(file, state)
+                with _structured_report_file_lock(file):
+                    self._compact(file, state)
+                    self._report_versions[file] = self._report_version(file)
             except BaseException as error:
                 if first_error is None:
                     first_error = error
