@@ -601,6 +601,13 @@ class Controller:
                     if e.args:
                         self.resources.interface.error(str(e))
 
+                    if self._options["session_file"] and not isinstance(
+                        e, (SkipTargetInterrupt, KeyboardInterrupt)
+                    ):
+                        # The checkpoint still describes this target. Stop before
+                        # advancing to later targets or deleting it as complete.
+                        raise SystemExit(1)
+
                 except QuitInterrupt as e:
                     self.resources.finish_reports()
                     self.resources.interface.error(e.args[0])

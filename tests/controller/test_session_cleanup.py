@@ -14,6 +14,7 @@ from lib.core.target_progress import TargetProgress
 from lib.controller.session import SessionStore
 from lib.controller.session_options import SessionOptions
 from lib.core.option_defaults import default_options
+from lib.core.exceptions import FileExistsException
 from lib.core.run_metadata import RunMetadata
 from lib.core.scan_run_state import ScanRunState
 from lib.report.json_report import JSONReport
@@ -29,7 +30,7 @@ class TestSessionCleanup(TestCase):
     def setUp(self):
         self.options = default_options()
 
-    def _complete_scan(self, session_path):
+    def _complete_scan(self, session_path, prepare_error=None):
         controller = object.__new__(Controller)
         controller._options = self.options
         controller.resources = RunResources(interface=Mock(), logger=Mock())
@@ -37,6 +38,7 @@ class TestSessionCleanup(TestCase):
         controller.run_state = ScanRunState()
         controller.target_progress = TargetProgress()
         controller.resources.reporter = Mock()
+        controller.resources.reporter.prepare.side_effect = prepare_error
         controller.dictionary = Mock()
         controller.target_progress.directories = []
         controller.target_progress.base_path = ""
@@ -61,7 +63,27 @@ class TestSessionCleanup(TestCase):
             patch("lib.core.fuzzer.Fuzzer", DummyFuzzer),
         ):
             controller._prepare_config(self.options)
-            controller._run_targets()
+            if prepare_error is None:
+                controller._run_targets()
+            else:
+                with self.assertRaises(SystemExit) as raised:
+                    controller._run_targets()
+                self.assertEqual(raised.exception.code, 1)
+
+        return controller
+
+    def test_report_setup_failure_keeps_checkpoint_and_stops_scan(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            session_file = os.path.join(tmpdir, "session.json")
+            with open(session_file, "w", encoding="utf-8") as handle:
+                handle.write("checkpoint")
+
+            controller = self._complete_scan(
+                session_file, FileExistsException("Invalid report")
+            )
+
+            self.assertTrue(os.path.isfile(session_file))
+            controller.start.assert_not_called()
 
     def test_completed_session_preserves_unrelated_directory_entries(self):
         with tempfile.TemporaryDirectory() as tmpdir:
