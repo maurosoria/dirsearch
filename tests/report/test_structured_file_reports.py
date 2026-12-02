@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import os
+import multiprocessing
 import shutil
 import tempfile
 from pathlib import Path
@@ -53,7 +54,53 @@ def truncate_final_journal_record(report, destination):
     return journal
 
 
+def write_from_second_process(destination, appended, first_finished, results):
+    report = JSONReport()
+    try:
+        report.initiate(destination)
+        report.save(destination, make_result("https://example.test/second"))
+        appended.set()
+        if not first_finished.wait(5):
+            raise TimeoutError("first writer did not finish")
+        report.finish()
+        results.put(None)
+    except Exception as error:
+        results.put(str(error))
+
+
 class TestStructuredFileReports(TestCase):
+    def test_two_processes_preserve_both_results_in_shared_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = os.path.join(directory, "shared.json")
+            first = JSONReport()
+            first.initiate(destination)
+            first.save(destination, make_result("https://example.test/first"))
+
+            context = multiprocessing.get_context("spawn")
+            appended = context.Event()
+            first_finished = context.Event()
+            results = context.Queue()
+            second = context.Process(
+                target=write_from_second_process,
+                args=(destination, appended, first_finished, results),
+            )
+            second.start()
+            try:
+                self.assertTrue(appended.wait(5))
+                first.finish()
+                first_finished.set()
+                self.assertIsNone(results.get(timeout=5))
+                second.join(timeout=5)
+                self.assertFalse(second.is_alive())
+                self.assertEqual(
+                    result_urls(JSONReport(), destination),
+                    ["https://example.test/first", "https://example.test/second"],
+                )
+            finally:
+                if second.is_alive():
+                    second.terminate()
+                    second.join(timeout=5)
+
     def test_truncated_final_record_recovers_only_complete_entries(self):
         with tempfile.TemporaryDirectory() as directory:
             for report_class, extension in STRUCTURED_REPORTS:

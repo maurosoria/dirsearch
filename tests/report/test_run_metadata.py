@@ -66,7 +66,10 @@ class TestReportRunMetadata(TestCase):
             manager.prepare("https://second.test/")
             manager.save(NativeResponse("https://first.test/item", 200, [], b"found"))
             manager.flush()
-            reports = list(Path(directory).iterdir())
+            reports = [
+                path for path in Path(directory).iterdir()
+                if not path.name.endswith(".lock")
+            ]
             self.assertEqual(len(reports), 5)
             for report in reports:
                 with self.subTest(format=report.suffix):
