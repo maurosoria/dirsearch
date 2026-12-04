@@ -211,6 +211,7 @@ class Controller:
         self._handling_pause = False
         self._force_quit_handler = _create_force_quit_handler()
         self._native_worker = None
+        self._target_start_time: float | None = None
         self.run_state = ScanRunState()
         self.target_progress = TargetProgress()
         self.output_history: list[dict[str, Any]] = []
@@ -629,7 +630,9 @@ class Controller:
         return self.resources.reporter.save
 
     def start(self) -> None:
-        start_time = getattr(self, "_target_start_time", None) or time.time()
+        start_time = self._target_start_time
+        if start_time is None:
+            start_time = time.time()
 
         while self.target_progress.directories:
             try:
@@ -901,7 +904,7 @@ class Controller:
         try:
             if self.config.execution.engine is ScanEngine.ASYNC:
                 timeout = None
-                if hasattr(self, "_target_start_time"):
+                if self._target_start_time is not None:
                     timeout, _ = self.get_time_limit(self._target_start_time)
                 request = self.resources.requester.request(self.target_progress.base_path)
                 if timeout is not None:

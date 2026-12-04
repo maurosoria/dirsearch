@@ -29,6 +29,7 @@ def create_controller(fuzzer, dictionary):
     controller.run_state = ScanRunState()
     controller.target_progress = TargetProgress()
     controller.start_time = 90
+    controller._target_start_time = None
     controller.target_progress.directories = [""]
     controller.run_state.old_session = True
     controller.dictionary = dictionary

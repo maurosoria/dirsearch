@@ -54,6 +54,7 @@ class TestEngineSelection(TestCase):
                 controller.config = RunConfig(execution=ExecutionConfig(engine=engine))
                 controller.run_state = ScanRunState()
                 controller.target_progress = TargetProgress()
+                controller._target_start_time = None
                 controller.target_progress.directories = ["first/", "second/"]
                 controller.run_state.old_session = True
                 controller.fuzzer = Mock()

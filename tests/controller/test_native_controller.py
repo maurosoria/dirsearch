@@ -74,6 +74,7 @@ def create_controller(fuzzer):
     controller.run_state = ScanRunState()
     controller.target_progress = TargetProgress()
     controller.start_time = time.time()
+    controller._target_start_time = None
     controller.target_progress.directories = [""]
     controller.run_state.old_session = True
     controller.fuzzer = fuzzer

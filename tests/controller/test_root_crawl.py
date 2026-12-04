@@ -68,6 +68,7 @@ def create_controller(requester, *, crawl=False, engine=ScanEngine.THREADED):
     controller.config = RunConfig(execution=ExecutionConfig(engine=engine), discovery=DiscoveryConfig(crawl=crawl))
     controller.run_state = ScanRunState()
     controller.target_progress = TargetProgress()
+    controller._target_start_time = None
     controller.resources.requester = requester
     controller.dictionary = RecordingDictionary()
     controller.target_progress.base_path = "base/"
