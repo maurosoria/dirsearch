@@ -94,7 +94,7 @@ class TestControllerDiscoveryConfig(TestCase):
                         controller.target_progress.url = url
                         controller.target_progress.base_path = ""
 
-                    def start(controller):
+                    def start(controller, _start_time):
                         fuzzers.append(controller.fuzzer)
                         self.assertIs(controller.fuzzer.discovery_config, controller.config.discovery)
                         self.assertEqual(controller.target_progress.directories, ["base/"])

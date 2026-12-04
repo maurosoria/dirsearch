@@ -140,7 +140,8 @@ class TestControllerExecutionConfig(TestCase):
                         controller.dictionary = Mock()
                         controller.target_progress.directories = []
 
-                    def start(controller):
+                    def start(controller, start_time):
+                        self.assertIsInstance(start_time, float)
                         self.assertIs(controller.fuzzer.logger, controller.resources.logger)
                         policies.append(controller.fuzzer.execution_config)
                         self.assertIs(policies[-1], controller.config.execution)

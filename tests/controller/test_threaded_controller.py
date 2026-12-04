@@ -29,7 +29,6 @@ def create_controller(fuzzer, dictionary):
     controller.run_state = ScanRunState()
     controller.target_progress = TargetProgress()
     controller.start_time = 90
-    controller._target_start_time = None
     controller.target_progress.directories = [""]
     controller.run_state.old_session = True
     controller.dictionary = dictionary
@@ -105,7 +104,7 @@ class TestThreadedControllerDeadlines(TestCase):
                     QuitInterrupt,
                     "Runtime exceeded the maximum set by the user",
                 ):
-                    controller.start()
+                    controller.start(start_time=100)
             finally:
                 fuzzer.quit()
                 for worker in fuzzer._threads:
@@ -172,7 +171,7 @@ class TestThreadedControllerDeadlines(TestCase):
                     "Threaded scan did not stop safely",
                 ),
             ):
-                controller.start()
+                controller.start(start_time=100)
         finally:
             release.set()
             fuzzer.quit()

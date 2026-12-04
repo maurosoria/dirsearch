@@ -74,7 +74,6 @@ def create_controller(fuzzer):
     controller.run_state = ScanRunState()
     controller.target_progress = TargetProgress()
     controller.start_time = time.time()
-    controller._target_start_time = None
     controller.target_progress.directories = [""]
     controller.run_state.old_session = True
     controller.fuzzer = fuzzer
@@ -98,7 +97,7 @@ class TestNativeControllerDeadlines(TestCase):
         def run_controller():
             try:
                 controller.config = replace(controller.config, execution=ExecutionConfig.from_options(self.options))
-                controller.start()
+                controller.start(start_time=controller.start_time)
             except BaseException as error:
                 errors.append(error)
 
@@ -144,7 +143,7 @@ class TestNativeControllerDeadlines(TestCase):
             },
         ):
             controller.config = replace(controller.config, execution=ExecutionConfig.from_options(self.options))
-            controller.start()
+            controller.start(start_time=controller.start_time)
 
         self.assertEqual(fuzzer.quit_calls, 0)
         self.assertEqual(fuzzer.prepare_calls, 1)
@@ -170,7 +169,7 @@ class TestNativeControllerDeadlines(TestCase):
             ),
         ):
             controller.config = replace(controller.config, execution=ExecutionConfig.from_options(self.options))
-            controller.start()
+            controller.start(start_time=controller.start_time)
 
         self.assertFalse(fuzzer.started.is_set())
         self.assertEqual(fuzzer.quit_calls, 0)
@@ -269,7 +268,7 @@ class TestNativeControllerDeadlines(TestCase):
                 ),
             ):
                 controller.config = replace(controller.config, execution=ExecutionConfig.from_options(self.options))
-                controller.start()
+                controller.start(start_time=controller.start_time)
         finally:
             fuzzer.release.set()
             native_worker = controller._native_worker

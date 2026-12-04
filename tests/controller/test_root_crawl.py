@@ -68,7 +68,6 @@ def create_controller(requester, *, crawl=False, engine=ScanEngine.THREADED):
     controller.config = RunConfig(execution=ExecutionConfig(engine=engine), discovery=DiscoveryConfig(crawl=crawl))
     controller.run_state = ScanRunState()
     controller.target_progress = TargetProgress()
-    controller._target_start_time = None
     controller.resources.requester = requester
     controller.dictionary = RecordingDictionary()
     controller.target_progress.base_path = "base/"
@@ -109,6 +108,7 @@ class TestRootCrawl(TestCase):
         with (
             patch("lib.connection.requester.Requester", return_value=requester),
             patch("lib.core.fuzzer.Fuzzer", DummyFuzzer),
+            patch("lib.controller.controller.time.time", return_value=123.0),
         ):
             controller._options = self.options
             controller._prepare_config(self.options)
@@ -116,7 +116,7 @@ class TestRootCrawl(TestCase):
 
         requester.request.assert_called_once_with("base/")
         self.assertEqual(controller.dictionary.extra, ["root-only"])
-        controller.start.assert_called_once_with()
+        controller.start.assert_called_once_with(123.0)
 
     def test_async_root_request_is_awaited(self):
         requester = Mock()
@@ -125,7 +125,7 @@ class TestRootCrawl(TestCase):
         controller.resources.loop = asyncio.new_event_loop()
 
         try:
-            controller.crawl_target()
+            controller.crawl_target(time.time())
         finally:
             controller.resources.loop.close()
 
@@ -145,11 +145,11 @@ class TestRootCrawl(TestCase):
         )
         controller.resources.loop = asyncio.new_event_loop()
         controller.start_time = time.time()
-        controller._target_start_time = time.time()
+        target_start_time = time.time()
 
         try:
             with self.assertRaises(SkipTargetInterrupt):
-                controller.crawl_target()
+                controller.crawl_target(target_start_time)
         finally:
             controller.resources.loop.close()
 
@@ -171,7 +171,7 @@ class TestRootCrawl(TestCase):
                 requester = Mock()
                 requester.request.return_value = root_response()
                 controller = create_controller(requester, crawl=True, engine=engine)
-                controller.crawl_target()
+                controller.crawl_target(time.time())
                 requester.request.assert_called_once_with("base/")
                 self.assertEqual(controller.dictionary.extra, ["root-only"])
 
@@ -180,7 +180,7 @@ class TestRootCrawl(TestCase):
         controller = create_controller(requester)
 
         with patch.dict(self.options, {"async_mode": False, "crawl": False}):
-            controller.crawl_target()
+            controller.crawl_target(time.time())
 
         requester.request.assert_not_called()
         self.assertEqual(controller.dictionary.extra, [])
@@ -192,7 +192,7 @@ class TestRootCrawl(TestCase):
         controller = create_controller(requester, crawl=True)
 
         with patch.dict(self.options, {"async_mode": False, "crawl": True}):
-            controller.crawl_target()
+            controller.crawl_target(time.time())
 
         controller.raise_error.assert_called_once_with(error)
         controller.append_error_log.assert_called_once_with(error)

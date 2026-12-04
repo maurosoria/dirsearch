@@ -54,7 +54,6 @@ class TestEngineSelection(TestCase):
                 controller.config = RunConfig(execution=ExecutionConfig(engine=engine))
                 controller.run_state = ScanRunState()
                 controller.target_progress = TargetProgress()
-                controller._target_start_time = None
                 controller.target_progress.directories = ["first/", "second/"]
                 controller.run_state.old_session = True
                 controller.fuzzer = Mock()
@@ -66,7 +65,7 @@ class TestEngineSelection(TestCase):
                 controller.start_coroutines = AsyncMock()
                 controller.resources.loop = asyncio.new_event_loop() if engine is ScanEngine.ASYNC else None
                 try:
-                    controller.start()
+                    controller.start(start_time=0)
                     self.assertEqual(controller.dictionary.reset.call_count, 2)
                     self.assertEqual(controller.run_state.jobs_processed, 2)
                     self.assertEqual(controller.target_progress.directories, [])
