@@ -1,4 +1,5 @@
 import asyncio
+import time
 from unittest import TestCase
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -10,7 +11,7 @@ from lib.core.target_progress import TargetProgress
 from lib.core.scan_run_state import ScanRunState
 from lib.core.option_defaults import default_options
 from lib.core.discovery_config import DiscoveryConfig
-from lib.core.exceptions import RequestException
+from lib.core.exceptions import RequestException, SkipTargetInterrupt
 from lib.core.execution_config import ExecutionConfig, ScanEngine
 
 
@@ -107,6 +108,7 @@ class TestRootCrawl(TestCase):
         with (
             patch("lib.connection.requester.Requester", return_value=requester),
             patch("lib.core.fuzzer.Fuzzer", DummyFuzzer),
+            patch("lib.controller.controller.time.time", return_value=123.0),
         ):
             controller._options = self.options
             controller._prepare_config(self.options)
@@ -114,7 +116,7 @@ class TestRootCrawl(TestCase):
 
         requester.request.assert_called_once_with("base/")
         self.assertEqual(controller.dictionary.extra, ["root-only"])
-        controller.start.assert_called_once_with()
+        controller.start.assert_called_once_with(123.0)
 
     def test_async_root_request_is_awaited(self):
         requester = Mock()
@@ -123,12 +125,35 @@ class TestRootCrawl(TestCase):
         controller.resources.loop = asyncio.new_event_loop()
 
         try:
-            controller.crawl_target()
+            controller.crawl_target(time.time())
         finally:
             controller.resources.loop.close()
 
         requester.request.assert_awaited_once_with("base/")
         self.assertEqual(controller.dictionary.extra, ["root-only"])
+
+    def test_async_root_request_stops_at_target_deadline(self):
+        async def blocked_request(_path):
+            await asyncio.Event().wait()
+
+        requester = Mock()
+        requester.request = AsyncMock(side_effect=blocked_request)
+        controller = create_controller(requester, crawl=True, engine=ScanEngine.ASYNC)
+        controller.config = RunConfig(
+            execution=ExecutionConfig(engine=ScanEngine.ASYNC, target_max_time=0.05),
+            discovery=DiscoveryConfig(crawl=True),
+        )
+        controller.resources.loop = asyncio.new_event_loop()
+        controller.start_time = time.time()
+        target_start_time = time.time()
+
+        try:
+            with self.assertRaises(SkipTargetInterrupt):
+                controller.crawl_target(target_start_time)
+        finally:
+            controller.resources.loop.close()
+
+        requester.request.assert_awaited_once_with("base/")
 
     def test_crawled_html_paths_are_resolved_before_queueing(self):
         controller = create_controller(Mock())
@@ -146,7 +171,7 @@ class TestRootCrawl(TestCase):
                 requester = Mock()
                 requester.request.return_value = root_response()
                 controller = create_controller(requester, crawl=True, engine=engine)
-                controller.crawl_target()
+                controller.crawl_target(time.time())
                 requester.request.assert_called_once_with("base/")
                 self.assertEqual(controller.dictionary.extra, ["root-only"])
 
@@ -155,7 +180,7 @@ class TestRootCrawl(TestCase):
         controller = create_controller(requester)
 
         with patch.dict(self.options, {"async_mode": False, "crawl": False}):
-            controller.crawl_target()
+            controller.crawl_target(time.time())
 
         requester.request.assert_not_called()
         self.assertEqual(controller.dictionary.extra, [])
@@ -167,7 +192,7 @@ class TestRootCrawl(TestCase):
         controller = create_controller(requester, crawl=True)
 
         with patch.dict(self.options, {"async_mode": False, "crawl": True}):
-            controller.crawl_target()
+            controller.crawl_target(time.time())
 
         controller.raise_error.assert_called_once_with(error)
         controller.append_error_log.assert_called_once_with(error)

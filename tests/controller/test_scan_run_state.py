@@ -89,7 +89,7 @@ class TestControllerRunState(TestCase):
                 controller = self._controller()
                 observations = []
 
-                def start():
+                def start(_start_time):
                     observations.append((
                         controller.run_state.active_task.target,
                         controller.run_state.pending_count,
@@ -183,7 +183,7 @@ class TestControllerRunState(TestCase):
                 controller = self._controller()
                 checkpoint = os.path.join(directory, "checkpoint.json")
 
-                def start():
+                def start(_start_time):
                     if controller.run_state.active_task.target == targets[1]:
                         # Changing source input must not leak into persistence.
                         self.options["urls"] = ["http://unrelated.test/"]
