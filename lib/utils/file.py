@@ -99,14 +99,17 @@ class FileUtils:
 
     @classmethod
     def can_write(cls, path):
+        # a bare name has an empty parent: continue from the working directory
+        path = path or os.curdir
         while not cls.exists(path):
-            path = cls.parent(path)
+            path = cls.parent(path) or os.curdir
 
         return os.access(path, os.W_OK)
 
     @staticmethod
     def read(file_name):
-        return open(file_name, "r").read()
+        with open(file_name, "r") as fd:
+            return fd.read()
 
     @staticmethod
     def read_bytes(file_name):
