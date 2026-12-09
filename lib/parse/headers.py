@@ -49,8 +49,7 @@ class HeadersParser:
     @staticmethod
     def dict_to_str(headers: dict[str, str]) -> str:
         if not headers:
-            return
-
+            return ""
         return NEW_LINE.join(f"{key}: {value}" for key, value in headers.items())
 
     def __iter__(self):

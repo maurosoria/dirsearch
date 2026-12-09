@@ -66,7 +66,8 @@ def lstrip_once(string, pattern):
 
 
 def rstrip_once(string, pattern):
-    if string.endswith(pattern):
+    # an empty pattern would slice with [:-0], which is an empty string
+    if pattern and string.endswith(pattern):
         return string[:-len(pattern)]
 
     return string
@@ -90,7 +91,7 @@ def get_readable_size(num):
 
         num = round(num / base)
 
-    return f"{num}TB"
+    return f"{num}YB"
 
 
 def get_response_length(headers, body_length):
@@ -111,9 +112,8 @@ def is_ipv6(ip):
 
 
 def iprange(subnet):
-    network = IPv4Network(subnet)
-    if is_ipv6(subnet):
-        network = IPv6Network(subnet)
+    # build the matching class directly: IPv4Network() raises on an IPv6 subnet
+    network = IPv6Network(subnet) if is_ipv6(subnet) else IPv4Network(subnet)
 
     return [str(ip) for ip in network]
 
@@ -157,7 +157,8 @@ def read_stdin():
 def replace_path(string, path, replace_with):
     def sub(string, to_replace, replace_with):
         regex = re.escape(to_replace) + "(?=[^\\w]|$)"
-        return re.sub(regex, replace_with, string)
+        # a function replacement keeps replace_with literal (no \\1 / \\g<n> expansion)
+        return re.sub(regex, lambda _: replace_with, string)
 
     path = "/" + path
     string = sub(string, quote(path), replace_with)
