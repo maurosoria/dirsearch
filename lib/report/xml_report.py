@@ -31,7 +31,13 @@ class XMLReport(StructuredFileReportMixin, BaseReport):
         return ET.Element("dirsearchscan", args=self.metadata.command, time=self.metadata.start_time)
 
     def parse(self, file):
-        return ET.parse(file).getroot()
+        root = ET.parse(file).getroot()
+        if root.tag != "dirsearchscan":
+            raise ValueError(
+                f"Invalid dirsearch XML report structure: expected root "
+                f"'dirsearchscan', got '{root.tag}'",
+            )
+        return root
 
     def _state_for_journal(self, root):
         def serialize_element(element):
