@@ -74,6 +74,7 @@ fn build_http_client(
         &ConnectionRoutes::default(),
         "",
         false,
+        false,
     )
 }
 
@@ -198,6 +199,7 @@ fn reqwest_uses_connection_override_without_changing_host_header() {
         &routes,
         "",
         false,
+        false,
     )
     .unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -288,6 +290,7 @@ fn reqwest_and_raw_http_can_bind_the_loopback_interface() {
         Arc::new(NativeCookieStore::default()),
         &ConnectionRoutes::default(),
         "lo",
+        false,
         false,
     )
     .unwrap();
@@ -592,6 +595,7 @@ fn run_ntlm_request_with_proxy(
         &ConnectionRoutes::default(),
         "",
         true,
+        false,
     )
     .unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -752,6 +756,7 @@ async fn run_https_ntlm_request() -> (NativeHttpResult, Result<Vec<Vec<u8>>, Str
         &ConnectionRoutes::default(),
         "",
         true,
+        false,
     )
     .unwrap();
     let url = format!("https://{address}/protected");
