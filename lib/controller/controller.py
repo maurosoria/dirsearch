@@ -574,6 +574,7 @@ class Controller:
                 )
 
                 try:
+                    target_start_time = time.time()
                     self.set_target(task.target)
 
                     if not self.target_progress.directories:
@@ -584,8 +585,9 @@ class Controller:
                         self.resources.interface.target(self.target_progress.url)
 
                     self.resources.reporter.prepare(self.target_progress.url)
-                    self.crawl_target()
-                    self.start()
+                    self.crawl_target(target_start_time)
+                    self.get_time_limit(target_start_time)
+                    self.start(target_start_time)
 
                 except (
                     CannotConnectException,
@@ -600,6 +602,13 @@ class Controller:
 
                     if e.args:
                         self.resources.interface.error(str(e))
+
+                    if self._options["session_file"] and not isinstance(
+                        e, (SkipTargetInterrupt, KeyboardInterrupt)
+                    ):
+                        # The checkpoint still describes this target. Stop before
+                        # advancing to later targets or deleting it as complete.
+                        raise SystemExit(1)
 
                 except QuitInterrupt as e:
                     self.resources.finish_reports()
@@ -626,9 +635,7 @@ class Controller:
             return self.resources.reporter.save_async
         return self.resources.reporter.save
 
-    def start(self) -> None:
-        start_time = time.time()
-
+    def start(self, start_time: float) -> None:
         while self.target_progress.directories:
             try:
                 gc.collect()
@@ -892,15 +899,22 @@ class Controller:
         self.resources.requester.set_url(self.target_progress.url)
         self.resources.requester.set_query(parsed.query)
 
-    def crawl_target(self) -> None:
+    def crawl_target(self, start_time: float) -> None:
         if not self.config.discovery.crawl:
             return
 
         try:
             if self.config.execution.engine is ScanEngine.ASYNC:
-                response = self.resources.loop.run_until_complete(
-                    self.resources.requester.request(self.target_progress.base_path)
-                )
+                timeout, timeout_error = self.get_time_limit(start_time)
+                request = self.resources.requester.request(self.target_progress.base_path)
+                if timeout is not None:
+                    request = asyncio.wait_for(request, timeout)
+                try:
+                    response = self.resources.loop.run_until_complete(request)
+                except asyncio.TimeoutError as error:
+                    if timeout_error is None:
+                        raise
+                    raise timeout_error from error
             else:
                 response = self.resources.requester.request(self.target_progress.base_path)
         except RequestException as error:

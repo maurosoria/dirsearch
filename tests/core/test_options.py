@@ -2,6 +2,7 @@ import io
 import os
 import tempfile
 from contextlib import redirect_stderr
+from ipaddress import IPv4Network, IPv6Network
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -18,6 +19,41 @@ from lib.core.settings import COMMON_EXTENSIONS
 class TestOptions(TestCase):
     def setUp(self):
         self.options = default_options()
+
+    def test_cidr_parses_ipv4_and_brackets_ipv6_targets(self):
+        for cidr, targets in (
+            ("192.0.2.0/30", ["192.0.2.0", "192.0.2.1", "192.0.2.2", "192.0.2.3"]),
+            ("2001:db8::/126", ["[2001:db8::]", "[2001:db8::1]", "[2001:db8::2]", "[2001:db8::3]"]),
+        ):
+            with self.subTest(cidr=cidr), patch("sys.argv", ["dirsearch.py", "--cidr", cidr, "-e", "php"]):
+                self.assertEqual(parse_options()["urls"], targets)
+
+    def test_cidr_rejects_oversized_ranges_before_iteration(self):
+        for cidr, network_type in (("192.0.0.0/15", IPv4Network), ("2001:db8::/64", IPv6Network)):
+            with self.subTest(cidr=cidr):
+                output = io.StringIO()
+                with (
+                    patch("sys.argv", ["dirsearch.py", "--cidr", cidr]),
+                    patch.object(network_type, "__iter__", side_effect=AssertionError("oversized range was expanded")),
+                    redirect_stderr(output),
+                    self.assertRaises(SystemExit) as raised,
+                ):
+                    parse_options()
+
+                self.assertEqual(raised.exception.code, 1)
+                self.assertIn("Invalid --cidr: range exceeds the limit of 65,536 addresses", output.getvalue())
+
+    def test_cidr_reports_invalid_input_as_a_cli_error(self):
+        output = io.StringIO()
+        with (
+            patch("sys.argv", ["dirsearch.py", "--cidr", "not-a-network"]),
+            redirect_stderr(output),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            parse_options()
+
+        self.assertEqual(raised.exception.code, 1)
+        self.assertIn("Invalid --cidr:", output.getvalue())
 
     def test_client_certificate_and_key_must_be_used_together(self):
         with tempfile.NamedTemporaryFile() as identity_file:

@@ -16,10 +16,24 @@
 #
 #  Author: Mauro Soria
 
+from ipaddress import ip_network
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from lib.core.settings import STANDARD_PORTS
 from lib.utils.common import lstrip_once
+
+
+MAX_CIDR_ADDRESSES = 65_536
+
+
+def cidr_targets(value: str) -> list[str]:
+    network = ip_network(value)
+    if network.num_addresses > MAX_CIDR_ADDRESSES:
+        raise ValueError(f"range exceeds the limit of {MAX_CIDR_ADDRESSES:,} addresses")
+
+    if network.version == 6:
+        return [f"[{address}]" for address in network]
+    return [str(address) for address in network]
 
 
 def _origin(value: str) -> tuple[str, str, int | None] | None:

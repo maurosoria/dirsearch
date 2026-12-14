@@ -35,7 +35,10 @@ class JSONReport(StructuredFileReportMixin, BaseReport):
 
     def parse(self, file):
         with open(file, encoding=DEFAULT_ENCODING) as fh:
-            return json.load(fh)
+            data = json.load(fh)
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            raise ValueError("Invalid dirsearch JSON report structure")
+        return data
 
     @staticmethod
     def _apply_entry(data, entry):
