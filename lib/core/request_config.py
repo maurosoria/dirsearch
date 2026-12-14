@@ -35,8 +35,11 @@ class RequestConfig:
     max_rate: int = 0
     delay: float = 0.0
     capture_full_body: bool = False
+    verify_tls: bool = False
 
     def __post_init__(self) -> None:
+        if not isinstance(self.verify_tls, bool):
+            raise ValueError("verify_tls must be a boolean")
         # Detach even when a caller supplies lists or a mutable byte buffer.
         # Keep str bodies as str: each transport retains its existing encoding.
         object.__setattr__(self, "headers", tuple((k, v) for k, v in self.headers))
@@ -68,4 +71,5 @@ class RequestConfig:
             capture_full_body=bool(
                 values["save_response"] or values["save_response_jsonl"]
             ),
+            verify_tls=values.get("verify_tls", False),
         )

@@ -255,6 +255,19 @@ python3 dirsearch.py -u https://target --request-backend native \
 python3 dirsearch.py -u https://target --headers-file rate-limit-bypasses.txt
 ```
 
+## TLS certificate verification
+
+Use `--verify-tls` or set `verify-tls = True` under `[request]` in `config.ini`
+to validate HTTPS server certificates and hostnames. The setting applies to
+threaded, async, and native requests, including redirects and replay. Each
+backend uses its own trust store. Verification is off by default for
+compatibility with existing scans.
+
+Sessions save the setting. Enabling verification when resuming an older
+session also applies it to the resumed scan. If an existing native extension
+does not support this option, rebuild it with `dirsearch-build-native`.
+`--cert-file` and `--key-file` configure a client certificate for mutual TLS.
+
 ## Tips
 
 - If the server has request limits, use proxy randomization with `--proxies-file`.

@@ -761,6 +761,10 @@ def merge_config(opt: Values) -> Values:
     opt.follow_redirects = opt.follow_redirects or config.safe_getboolean(
         "request", "follow-redirects"
     )
+    try:
+        opt.verify_tls = opt.verify_tls or config.safe_getboolean("request", "verify-tls")
+    except ValueError:
+        _fail("[request] verify-tls must be a boolean")
     opt.random_agents = opt.random_agents or config.safe_getboolean(
         "request", "random-user-agents"
     )

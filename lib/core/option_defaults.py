@@ -99,6 +99,7 @@ def default_options() -> dict[str, Any]:
         "headers": {},
         "headers_file": None,
         "follow_redirects": False,
+        "verify_tls": False,
         "random_agents": False,
         "auth": None,
         "auth_type": None,
