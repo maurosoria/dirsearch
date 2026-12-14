@@ -234,7 +234,7 @@ class StructuredFileReportMixin(FileReportMixin):
         ) as file_handle:
             file_handle.write(self._journal_record(header))
 
-    def _append_journal_record(self, file, state, record):
+    def _append_journal_record(self, file, state, record, *, separate_last_record=False):
         journal = self.journal_path(file)
         if not FileUtils.exists(journal):
             if state.journal_entries or state.applied_entries:
@@ -243,9 +243,17 @@ class StructuredFileReportMixin(FileReportMixin):
 
         FileUtils.append_private_text(
             journal,
-            self._journal_record(record),
+            ("\n" if separate_last_record else "") + self._journal_record(record),
             encoding=DEFAULT_ENCODING,
         )
+
+    @staticmethod
+    def _journal_ends_with_newline(journal):
+        with open(journal, "rb") as handle:
+            if not handle.seek(0, os.SEEK_END):
+                return False
+            handle.seek(-1, os.SEEK_END)
+            return handle.read(1) == b"\n"
 
     @staticmethod
     def _has_known_journal_prefix(record):
@@ -496,6 +504,20 @@ class StructuredFileReportMixin(FileReportMixin):
         self._report_states[file] = state
         self._report_versions[file] = self._report_version(file)
 
+    def _refresh_report_without_journal(self, file, state):
+        version = self._report_version(file)
+        if version == self._report_versions[file] and not state.journal_entries:
+            return
+
+        base_hash = self._state_hash(self.parse(file))
+        if state.applied_entries < state.journal_entries and base_hash == state.journal_base_hash:
+            raise OSError(f"Structured report journal disappeared: {self.journal_path(file)}")
+
+        state.journal_base_hash = base_hash
+        state.journal_entries = 0
+        state.applied_entries = 0
+        self._report_versions[file] = version
+
     def save_entry(self, file, entry):
         try:
             state = self._report_states[file]
@@ -503,32 +525,35 @@ class StructuredFileReportMixin(FileReportMixin):
             raise RuntimeError(f"Report was not initiated: {file}") from error
 
         with _structured_report_file_lock(file):
+            journal = self.journal_path(file)
+            journal_exists = FileUtils.exists(journal)
+            separate_last_record = False
+            # A previous writer may have died after moving the journal, or while
+            # appending its last record. Finish recovery before adding a result.
             if (
-                not FileUtils.exists(self.journal_path(file))
-                and self._report_version(file) != self._report_versions[file]
+                FileUtils.exists(self.recovery_journal_path(file))
+                or (journal_exists and not self._journal_ends_with_newline(journal))
             ):
-                state = _StructuredReportState(
-                    journal_base_hash=self._state_hash(self.parse(file))
-                )
-                self._report_states[file] = state
+                self._compact(file, state)
                 self._report_versions[file] = self._report_version(file)
+                journal_exists = FileUtils.exists(journal)
+                separate_last_record = journal_exists and not self._journal_ends_with_newline(journal)
+            if not journal_exists:
+                self._refresh_report_without_journal(file, state)
+
             self._append_journal_record(
                 file,
                 state,
                 {"entry": entry, "kind": "result"},
+                separate_last_record=separate_last_record,
             )
             state.journal_entries += 1
 
     def _compact(self, file, state):
+        self._restore_interrupted_journal_repair(file)
         journal = self.journal_path(file)
         if not FileUtils.exists(journal):
-            if state.journal_entries or state.applied_entries:
-                data = self.parse(file)
-                if self._state_hash(data) == state.journal_base_hash:
-                    raise OSError(f"Structured report journal disappeared: {journal}")
-                state.journal_base_hash = self._state_hash(data)
-                state.journal_entries = 0
-                state.applied_entries = 0
+            self._refresh_report_without_journal(file, state)
             return
 
         data = self.parse(file)
@@ -561,6 +586,7 @@ class StructuredFileReportMixin(FileReportMixin):
                 "kind": "commit",
                 "report": report_hash,
             },
+            separate_last_record=not self._journal_ends_with_newline(journal),
         )
         self.write(file, data)
         state.applied_entries = state.journal_entries

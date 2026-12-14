@@ -141,7 +141,7 @@ class TestProcessIsolation(TestCase):
                         controller.target_progress.url = url
                         controller.target_progress.base_path = ""
 
-                    def execute():
+                    def execute(_start_time):
                         for number in previous:
                             signal.getsignal(number)(number, None)
                         if failure == "execution":

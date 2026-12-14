@@ -10,6 +10,28 @@ from lib.utils.file import FileUtils
 
 
 class TestFileUtils(TestCase):
+    def test_can_write_checks_current_directory_for_a_new_bare_filename(self):
+        with (
+            patch.object(FileUtils, "exists", side_effect=[False, True]),
+            patch("lib.utils.file.os.access", return_value=True) as access,
+        ):
+            self.assertTrue(FileUtils.can_write("new-output.txt"))
+
+        access.assert_called_once_with(os.curdir, os.W_OK)
+
+    def test_can_write_rejects_a_root_that_does_not_exist(self):
+        root = os.path.abspath(os.sep)
+        with patch.object(FileUtils, "exists", side_effect=[False, False]):
+            self.assertFalse(FileUtils.can_write(root))
+
+    def test_read_returns_contents_and_closes_the_file(self):
+        with tempfile.TemporaryFile(mode="w+") as file_handle:
+            file_handle.write("report contents")
+            file_handle.seek(0)
+            with patch("lib.utils.file.open", return_value=file_handle):
+                self.assertEqual(FileUtils.read("report.txt"), "report contents")
+            self.assertTrue(file_handle.closed)
+
     def test_formats_datetime_for_cross_platform_paths(self):
         self.assertEqual(
             FileUtils.format_datetime_for_path("2026-09-13 07:30:45"),

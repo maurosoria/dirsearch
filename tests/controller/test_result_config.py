@@ -182,7 +182,7 @@ class TestResultPreparation(TestCase):
                             controller.target_progress.url = url
                             controller.target_progress.base_path = ""
 
-                        def start(controller):
+                        def start(controller, _start_time):
                             policies.append(controller.config.results)
                             self.assertIs(controller.config.request.capture_full_body, capture)
                             response = NativeResponse(controller.target_progress.url + "item", 200, [], b"\x00body")

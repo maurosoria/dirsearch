@@ -246,7 +246,10 @@ class TestControllerTargetURL(TestCase):
                         if isinstance(controller.resources.loop, asyncio.AbstractEventLoop):
                             controller.resources.loop.close()
 
-                controller.start.assert_called_once_with()
+                target_start_time = controller.start.call_args.args[0]
+                self.assertIsInstance(target_start_time, float)
+                controller.crawl_target.assert_called_once_with(target_start_time)
+                controller.start.assert_called_once_with(target_start_time)
                 controller.resources.reporter.prepare.assert_called_once_with(
                     "https://good.example/"
                 )
