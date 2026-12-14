@@ -58,9 +58,10 @@ from lib.parse.headers import HeadersParser
 from lib.utils import safe_xml
 from lib.utils.cli import fail as _fail
 from lib.utils.cli import print_diagnostic as _print_diagnostic
-from lib.utils.common import iprange, read_stdin, strip_and_uniquify
+from lib.utils.common import read_stdin, strip_and_uniquify
 from lib.utils.file import File, FileUtils
 from lib.parse.nmap import parse_nmap
+from lib.parse.url import cidr_targets
 
 
 def validate_random_agent_headers(opt: Any) -> None:
@@ -156,7 +157,10 @@ def parse_options() -> dict[str, Any]:
         fd = _access_file(opt.urls_file)
         opt.urls = fd.get_lines()
     elif opt.cidr:
-        opt.urls = iprange(opt.cidr)
+        try:
+            opt.urls = cidr_targets(opt.cidr)
+        except ValueError as error:
+            _fail(f"Invalid --cidr: {error}")
     elif opt.stdin_urls:
         opt.urls = read_stdin().splitlines(0)
     elif opt.raw_file:
