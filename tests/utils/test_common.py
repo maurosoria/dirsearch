@@ -24,6 +24,7 @@ from lib.utils.common import (
     strip_and_uniquify,
     get_valid_filename,
     is_binary,
+    get_readable_size,
 )
 
 
@@ -57,3 +58,13 @@ class TestCommonUtils(TestCase):
     def test_merge_path(self):
         self.assertEqual(merge_path("http://example.com/foo", "bar"), "http://example.com/bar")
         self.assertEqual(merge_path("http://example.com/folder/", "foo/../bar/./"), "http://example.com/folder/bar/")
+
+    def test_readable_size_stays_in_yottabytes(self):
+        yottabyte = 1024 ** 8
+        for size, expected in (
+            (5 * yottabyte, "5YB"),
+            (3072 * yottabyte, "3072YB"),
+            (-3072 * yottabyte, "-3072YB"),
+        ):
+            with self.subTest(size=size):
+                self.assertEqual(get_readable_size(size), expected)

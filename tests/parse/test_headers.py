@@ -35,3 +35,6 @@ Header3:
         test_dict = {"foo": "bar"}
         expected_str = "foo: bar"
         self.assertEqual(HeadersParser.dict_to_str(test_dict), expected_str, "Headers dictionary to raw converter gives unexpected result")
+
+    def test_empty_header_dict_stringifies(self):
+        self.assertEqual(str(HeadersParser({})), "")
