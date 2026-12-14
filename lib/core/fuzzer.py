@@ -341,16 +341,20 @@ class BaseFuzzer:
         scanners = self.get_scanners_for(path)
 
         if self.is_excluded(response):
+            self.logger.response_decision(response, "excluded")
             return self.not_found_callbacks
 
         for tester in scanners:
             # Check if the response is unique, not wildcard
             if not tester.check(path, response):
+                self.logger.response_decision(response, "wildcard")
                 return self.not_found_callbacks
 
         if self.is_filter_threshold_reached(response):
+            self.logger.response_decision(response, "duplicate")
             return self.not_found_callbacks
 
+        self.logger.response_decision(response, "match")
         return self.match_callbacks
 
     def process_response(self, path: str, response: BaseResponse) -> None:

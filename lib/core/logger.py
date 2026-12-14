@@ -16,12 +16,23 @@
 #
 #  Author: Mauro Soria
 
+import hashlib
 import logging
 import re
+from typing import TYPE_CHECKING
 from logging.handlers import RotatingFileHandler
+from urllib.parse import urlsplit, urlunsplit
 
 from lib.core.log_config import LogConfig
 from lib.utils.command import REDACTED_VALUE
+
+if TYPE_CHECKING:
+    from lib.connection.response import BaseResponse
+
+
+MAX_LOG_DIGEST_BYTES = 64 * 1024
+LOG_HTTP_VERSIONS = frozenset({"HTTP/0.9", "HTTP/1.0", "HTTP/1.1", "HTTP/2", "HTTP/3"})
+LOG_CONTENT_CODINGS = frozenset({"identity", "gzip", "x-gzip", "deflate", "br", "zstd"})
 
 
 URL_USERINFO_PATTERN = re.compile(
@@ -66,6 +77,15 @@ def redact_log_text(text: str, *, proxy_auth: str | None = None) -> str:
     )
 
 
+def _diagnostic_url(url: str) -> str:
+    """Keep the host and path needed for correlation, excluding URL secrets."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "unavailable"
+    return urlunsplit((parts.scheme, parts.netloc.rsplit("@", 1)[-1], parts.path, "", ""))
+
+
 class RedactingFormatter(logging.Formatter):
     def __init__(self, *, proxy_auth: str | None = None) -> None:
         super().__init__('%(asctime)s [%(levelname)s] %(message)s')
@@ -107,6 +127,56 @@ class RunLogger(logging.Logger):
             self._file_handler = handler
             self.addHandler(handler)
             self.disabled = False
+
+    def response(
+        self, method: str, response: "BaseResponse", *, backend: str,
+        filter_reason: str | None = None,
+    ) -> None:
+        """Log comparable capture metadata, never bodies or arbitrary headers.
+
+        Hash only the retained decoded bytes and only when file logging is on.
+        A partial capture is not evidence that complete responses are identical.
+        Native prefilters discard their body before crossing the Python boundary;
+        do not misrepresent that omission as the digest of an empty response.
+        """
+        if not self.isEnabledFor(logging.INFO):
+            return
+        encoding = response.headers.get("content-encoding", "identity").lower()
+        codings = [part.strip() for part in encoding.split(",", 4)]
+        safe_encoding = ",".join(codings) if all(
+            part in LOG_CONTENT_CODINGS for part in codings
+        ) else "other"
+        retained_length = len(response.body)
+        retained_digest = prefix_digest = "unavailable"
+        hashed_length = 0
+        if filter_reason is None:
+            hashed_length = min(retained_length, MAX_LOG_DIGEST_BYTES)
+            digest = hashlib.sha256(memoryview(response.body)[:hashed_length]).hexdigest()
+            if retained_length <= MAX_LOG_DIGEST_BYTES:
+                retained_digest = digest
+            else:
+                prefix_digest = digest
+        try:
+            reported_length = int(response.headers.get("content-length", ""))
+        except ValueError:
+            reported_length = -1
+        version = response.http_version
+        self.info(
+            'RESPONSE method=%s url=%r status=%s backend=%s http_version=%s '
+            'content_encoding=%s reported_length=%s display_length=%s retained_length=%s '
+            'body_complete=%s retained_sha256=%s prefix_sha256=%s hashed_length=%s '
+            'redirect_hops=%s final_url=%r location=%r native_filter=%s',
+            method, _diagnostic_url(response.url), response.status, backend,
+            version if version in LOG_HTTP_VERSIONS else "unknown", safe_encoding,
+            reported_length if reported_length >= 0 else "unavailable", response.length, retained_length,
+            str(response.body_complete).lower(), retained_digest, prefix_digest, hashed_length,
+            len(response.history), _diagnostic_url(response.final_url), _diagnostic_url(response.redirect),
+            filter_reason or "none",
+        )
+
+    def response_decision(self, response: "BaseResponse", decision: str) -> None:
+        if self.isEnabledFor(logging.DEBUG):
+            self.debug("RESPONSE_DECISION url=%r decision=%s", _diagnostic_url(response.url), decision)
 
     def close(self) -> None:
         """Stop intake and drain the handler's active write; safe to repeat.
