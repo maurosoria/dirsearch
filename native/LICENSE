@@ -11,6 +11,9 @@ license header, and the Rust native backend. The SPDX identifier for this grant
 is GPL-2.0-or-later. Existing individual copyright and license notices remain in
 effect. Third-party code is covered by its own notices and licenses.
 
+This clarification also covers the original Python and Rust code in the
+dirsearch v0.5.0 release, including files without individual license headers.
+
 This program is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE. See the GNU General Public License for more details.

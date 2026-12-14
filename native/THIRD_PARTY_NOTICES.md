@@ -55,5 +55,8 @@ Python runtime, and platform libraries used in each release. The notices here
 clarify the reported compatibility issue; they are not a certification that
 every possible binary distribution meets every dependency's obligations.
 
-The metadata correction applies to releases made from this change onward;
-existing release archives and tags are not rewritten.
+This clarification also applies to the original dirsearch code shipped in
+`v0.5.0`, including the Python application, the Rust native backend, and files
+without individual license headers. Third-party components retain their own
+licenses and notices, and file-specific notices remain in effect. Existing
+release archives and tags are unchanged.

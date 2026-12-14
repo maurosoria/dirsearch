@@ -24,6 +24,7 @@ from lib.utils.common import (
     strip_and_uniquify,
     get_valid_filename,
     is_binary,
+    get_readable_size,
 )
 
 
@@ -43,6 +44,11 @@ class TestCommonUtils(TestCase):
         self.assertEqual(replace_path("http://a.co/abc", "abc", "REPLACED"), "http://a.coREPLACED", "Path was not replaced")
         self.assertEqual(replace_path("http://a.co/abcdef", "abc", "REPLACED"), "http://a.co/abcdef", "Path was replaced even though it should have not")
 
+    def test_replace_path_treats_backslashes_as_literal_text(self):
+        for replacement in (r"\g<9>", r"a\b"):
+            with self.subTest(replacement=replacement):
+                self.assertEqual(replace_path("see /abc here", "abc", replacement), f"see {replacement} here")
+
     def test_strip_and_uniquify(self):
         self.assertEqual(strip_and_uniquify(["foo", "bar", " bar ", "foo"]), ["foo", "bar"], "The results are not stripped or contain duplicates or in wrong order")
 
@@ -52,3 +58,13 @@ class TestCommonUtils(TestCase):
     def test_merge_path(self):
         self.assertEqual(merge_path("http://example.com/foo", "bar"), "http://example.com/bar")
         self.assertEqual(merge_path("http://example.com/folder/", "foo/../bar/./"), "http://example.com/folder/bar/")
+
+    def test_readable_size_stays_in_yottabytes(self):
+        yottabyte = 1024 ** 8
+        for size, expected in (
+            (5 * yottabyte, "5YB"),
+            (3072 * yottabyte, "3072YB"),
+            (-3072 * yottabyte, "-3072YB"),
+        ):
+            with self.subTest(size=size):
+                self.assertEqual(get_readable_size(size), expected)

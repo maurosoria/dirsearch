@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 
+import multiprocessing
 import os
 import shutil
 import tempfile
@@ -53,7 +54,149 @@ def truncate_final_journal_record(report, destination):
     return journal
 
 
+def write_from_second_process(destination, appended, first_finished, results):
+    report = JSONReport()
+    try:
+        report.initiate(destination)
+        report.save(destination, make_result("https://example.test/second"))
+        appended.set()
+        if not first_finished.wait(5):
+            raise TimeoutError("first writer did not finish")
+        report.finish()
+        results.put(None)
+    except Exception as error:
+        results.put(str(error))
+
+
 class TestStructuredFileReports(TestCase):
+    def test_two_processes_preserve_both_results_in_shared_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = os.path.join(directory, "shared.json")
+            first = JSONReport()
+            first.initiate(destination)
+            first.save(destination, make_result("https://example.test/first"))
+
+            context = multiprocessing.get_context("spawn")
+            appended = context.Event()
+            first_finished = context.Event()
+            results = context.Queue()
+            second = context.Process(
+                target=write_from_second_process,
+                args=(destination, appended, first_finished, results),
+            )
+            second.start()
+            try:
+                self.assertTrue(appended.wait(5))
+                first.finish()
+                first_finished.set()
+                self.assertIsNone(results.get(timeout=5))
+                second.join(timeout=5)
+                self.assertFalse(second.is_alive())
+                self.assertEqual(
+                    result_urls(JSONReport(), destination),
+                    ["https://example.test/first", "https://example.test/second"],
+                )
+            finally:
+                if second.is_alive():
+                    second.terminate()
+                    second.join(timeout=5)
+
+    def test_idle_writer_can_save_after_peer_compacts_and_it_flushes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for report_class, extension in STRUCTURED_REPORTS:
+                with self.subTest(report=report_class.__name__):
+                    destination = os.path.join(directory, f"shared.{extension}")
+                    idle = report_class()
+                    peer = report_class()
+                    idle.initiate(destination)
+                    peer.initiate(destination)
+
+                    peer_url = "https://example.test/peer"
+                    idle_url = "https://example.test/idle"
+                    peer.save(destination, make_result(peer_url))
+                    peer.finish()
+                    idle.flush()
+                    idle.save(destination, make_result(idle_url))
+                    idle.finish()
+
+                    self.assertEqual(result_urls(idle, destination), [peer_url, idle_url])
+                    self.assertFalse(Path(idle.journal_path(destination)).exists())
+
+    def test_active_writer_recovers_interrupted_peer_journal(self):
+        for operation in ("save", "flush"):
+            for moved in (False, True):
+                with self.subTest(operation=operation, moved=moved), tempfile.TemporaryDirectory() as directory:
+                    destination = os.path.join(directory, "shared.json")
+                    interrupted = JSONReport()
+                    survivor = JSONReport()
+                    interrupted.initiate(destination)
+                    survivor.initiate(destination)
+
+                    kept_url = "https://example.test/complete"
+                    survivor_url = "https://example.test/after-recovery"
+                    interrupted.save(destination, make_result(kept_url))
+                    interrupted.save(destination, make_result("https://example.test/partial"))
+                    journal = truncate_final_journal_record(interrupted, destination)
+                    recovery = Path(interrupted.recovery_journal_path(destination))
+                    if moved:
+                        journal.replace(recovery)
+
+                    if operation == "flush":
+                        survivor.flush()
+                        self.assertEqual(result_urls(survivor, destination), [kept_url])
+                    survivor.save(destination, make_result(survivor_url))
+                    survivor.finish()
+
+                    self.assertEqual(result_urls(survivor, destination), [kept_url, survivor_url])
+                    self.assertFalse(recovery.exists())
+                    self.assertFalse(journal.exists())
+
+    def test_active_writer_preserves_complete_final_record_without_newline(self):
+        for committed in (False, True):
+            with self.subTest(committed=committed), tempfile.TemporaryDirectory() as directory:
+                destination = os.path.join(directory, "shared.json")
+                first = JSONReport()
+                second = JSONReport()
+                first.initiate(destination)
+                second.initiate(destination)
+                first_url = "https://example.test/complete"
+                second_url = "https://example.test/next"
+                first.save(destination, make_result(first_url))
+                journal = Path(first.journal_path(destination))
+                with patch.object(FileUtils, "remove", side_effect=OSError("journal cleanup failed")):
+                    if committed:
+                        first.finish()
+                    journal.write_bytes(journal.read_bytes().removesuffix(b"\n"))
+                    second.save(destination, make_result(second_url))
+
+                second.finish()
+
+                self.assertEqual(result_urls(second, destination), [first_url, second_url])
+                self.assertFalse(journal.exists())
+
+    def test_existing_json_without_results_is_rejected_before_scanning(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = os.path.join(directory, "other.json")
+            Path(destination).write_text('{"config": true}', encoding="utf-8")
+
+            report = JSONReport()
+            with self.assertRaises(FileExistsException):
+                report.initiate(destination)
+
+            self.assertEqual(Path(destination).read_text(encoding="utf-8"), '{"config": true}')
+
+    def test_existing_xml_with_foreign_root_is_rejected_before_scanning(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = os.path.join(directory, "other.xml")
+            foreign = "<feed><item>not a dirsearch report</item></feed>"
+            Path(destination).write_text(foreign, encoding="utf-8")
+
+            report = XMLReport()
+            with self.assertRaises(FileExistsException):
+                report.initiate(destination)
+
+            self.assertEqual(Path(destination).read_text(encoding="utf-8"), foreign)
+
     def test_truncated_final_record_recovers_only_complete_entries(self):
         with tempfile.TemporaryDirectory() as directory:
             for report_class, extension in STRUCTURED_REPORTS:

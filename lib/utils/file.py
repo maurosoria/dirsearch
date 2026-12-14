@@ -99,14 +99,19 @@ class FileUtils:
 
     @classmethod
     def can_write(cls, path):
+        path = path or os.curdir
         while not cls.exists(path):
-            path = cls.parent(path)
+            parent = cls.parent(path) or os.curdir
+            if parent == path:
+                return False
+            path = parent
 
         return os.access(path, os.W_OK)
 
     @staticmethod
     def read(file_name):
-        return open(file_name, "r").read()
+        with open(file_name, "r") as file_handle:
+            return file_handle.read()
 
     @staticmethod
     def read_bytes(file_name):
@@ -128,7 +133,7 @@ class FileUtils:
 
     @staticmethod
     def get_lines(file_name: str) -> list[str]:
-        with open(file_name, "r", errors="replace") as fd:
+        with open(file_name, "r", encoding="utf-8", errors="replace") as fd:
             return fd.read().splitlines()
 
     @staticmethod

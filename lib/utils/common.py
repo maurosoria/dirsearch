@@ -23,7 +23,6 @@ import re
 from functools import reduce
 from json import dumps
 from html import escape
-from ipaddress import IPv4Network, IPv6Network
 from urllib.parse import quote, unquote, urljoin
 
 from lib.core.settings import (
@@ -65,13 +64,6 @@ def lstrip_once(string, pattern):
     return string
 
 
-def rstrip_once(string, pattern):
-    if string.endswith(pattern):
-        return string[:-len(pattern)]
-
-    return string
-
-
 # Some characters are denied in file name by Windows
 def get_valid_filename(string):
     for char in INVALID_CHARS_FOR_WINDOWS_FILENAME:
@@ -84,13 +76,13 @@ def get_readable_size(num):
     base = 1024
     units = ("B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB")
 
-    for unit in units:
+    for unit in units[:-1]:
         if -base < num < base:
             return f"{num}{unit}"
 
         num = round(num / base)
 
-    return f"{num}TB"
+    return f"{num}{units[-1]}"
 
 
 def get_response_length(headers, body_length):
@@ -104,18 +96,6 @@ def get_response_length(headers, body_length):
 
 def is_binary(bytes) -> bool:
     return bool(bytes.translate(None, TEXT_CHARS))
-
-
-def is_ipv6(ip):
-    return ip.count(":") >= 2
-
-
-def iprange(subnet):
-    network = IPv4Network(subnet)
-    if is_ipv6(subnet):
-        network = IPv6Network(subnet)
-
-    return [str(ip) for ip in network]
 
 
 # The browser direction behavior when you click on <a href="bar">link</a>
@@ -157,7 +137,7 @@ def read_stdin():
 def replace_path(string, path, replace_with):
     def sub(string, to_replace, replace_with):
         regex = re.escape(to_replace) + "(?=[^\\w]|$)"
-        return re.sub(regex, replace_with, string)
+        return re.sub(regex, lambda _: replace_with, string)
 
     path = "/" + path
     string = sub(string, quote(path), replace_with)
