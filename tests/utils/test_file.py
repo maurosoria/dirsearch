@@ -314,3 +314,19 @@ class TestFileUtils(TestCase):
                 FileUtils.open_binary_append(file_name)
 
             self.assertFalse(FileUtils.exists(outside))
+
+    def test_get_lines_reads_utf8_with_a_legacy_locale_default(self):
+        def open_with_legacy_default(path, mode, *, encoding=None, errors=None):
+            return open(path, mode, encoding=encoding or "cp1252", errors=errors)
+
+        with tempfile.TemporaryDirectory() as directory:
+            file_name = FileUtils.build_path(directory, "wordlist.txt")
+            with open(file_name, "wb") as file_handle:
+                file_handle.write("관리자\nŁukasz ✨/\n".encode("utf-8"))
+                file_handle.write(b"invalid-\xff\n")
+
+            with patch("lib.utils.file.open", side_effect=open_with_legacy_default, create=True):
+                self.assertEqual(
+                    FileUtils.get_lines(file_name),
+                    ["관리자", "Łukasz ✨/", "invalid-\ufffd"],
+                )

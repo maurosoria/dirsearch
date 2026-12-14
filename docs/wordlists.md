@@ -3,6 +3,7 @@
 ## Summary
 
 - A wordlist is a text file where each line is a path.
+- Save wordlists, URL lists (`-l`), and proxy lists (`--proxies-file`) as UTF-8. Invalid UTF-8 bytes are replaced with `�` (`U+FFFD`). Convert files saved in a legacy Windows encoding before using them.
 - In ordinary wordlists, dirsearch replaces the `%EXT%` keyword with extensions from the `-e` flag.
 - For wordlists without `%EXT%`, such as [SecLists](https://github.com/danielmiessler/SecLists), use `-f` / `--force-extensions` to append extensions and `/` to every wordlist entry.
 - To apply selected extensions to entries that already have extensions, use `--overwrite-extensions`.
