@@ -43,6 +43,11 @@ class TestCommonUtils(TestCase):
         self.assertEqual(replace_path("http://a.co/abc", "abc", "REPLACED"), "http://a.coREPLACED", "Path was not replaced")
         self.assertEqual(replace_path("http://a.co/abcdef", "abc", "REPLACED"), "http://a.co/abcdef", "Path was replaced even though it should have not")
 
+    def test_replace_path_treats_backslashes_as_literal_text(self):
+        for replacement in (r"\g<9>", r"a\b"):
+            with self.subTest(replacement=replacement):
+                self.assertEqual(replace_path("see /abc here", "abc", replacement), f"see {replacement} here")
+
     def test_strip_and_uniquify(self):
         self.assertEqual(strip_and_uniquify(["foo", "bar", " bar ", "foo"]), ["foo", "bar"], "The results are not stripped or contain duplicates or in wrong order")
 

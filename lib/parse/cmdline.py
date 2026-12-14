@@ -205,7 +205,10 @@ def parse_arguments(arguments: list[str] | None = None) -> Values:
     mandatory.add_option(
         "--stdin", action="store_true", dest="stdin_urls", help="Read URL(s) from STDIN"
     )
-    mandatory.add_option("--cidr", action="store", dest="cidr", help="Target CIDR")
+    mandatory.add_option(
+        "--cidr", action="store", dest="cidr",
+        help="Target IPv4 or IPv6 CIDR (up to 65,536 addresses)",
+    )
     mandatory.add_option(
         "--raw",
         action="store",

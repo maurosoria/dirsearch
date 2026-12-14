@@ -23,7 +23,6 @@ import re
 from functools import reduce
 from json import dumps
 from html import escape
-from ipaddress import IPv4Network, IPv6Network
 from urllib.parse import quote, unquote, urljoin
 
 from lib.core.settings import (
@@ -106,18 +105,6 @@ def is_binary(bytes) -> bool:
     return bool(bytes.translate(None, TEXT_CHARS))
 
 
-def is_ipv6(ip):
-    return ip.count(":") >= 2
-
-
-def iprange(subnet):
-    network = IPv4Network(subnet)
-    if is_ipv6(subnet):
-        network = IPv6Network(subnet)
-
-    return [str(ip) for ip in network]
-
-
 # The browser direction behavior when you click on <a href="bar">link</a>
 # (https://website.com/folder/foo -> https://website.com/folder/bar)
 def merge_path(url, path):
@@ -157,7 +144,7 @@ def read_stdin():
 def replace_path(string, path, replace_with):
     def sub(string, to_replace, replace_with):
         regex = re.escape(to_replace) + "(?=[^\\w]|$)"
-        return re.sub(regex, replace_with, string)
+        return re.sub(regex, lambda _: replace_with, string)
 
     path = "/" + path
     string = sub(string, quote(path), replace_with)

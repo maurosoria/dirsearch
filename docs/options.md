@@ -16,7 +16,7 @@ Options:
     -l PATH, --urls-file=PATH
                         URL list file
     --stdin             Read URL(s) from STDIN
-    --cidr=CIDR         Target CIDR
+    --cidr=CIDR         Target IPv4 or IPv6 CIDR (up to 65,536 addresses)
     --raw=PATH          Load raw HTTP request from file (use '--scheme' flag
                         to set the scheme)
     --nmap-report=PATH  Load targets from nmap report (Ensure the inclusion of
