@@ -276,6 +276,27 @@ User-agent: *
         Allow: /path2"""
         self.assertEqual(Crawler.robots_crawl(DUMMY_URL, DUMMY_URL, robots_txt), {"path1", "path2"})
 
+    def test_robots_crawl_with_crlf_line_endings(self):
+        robots_txt = "User-agent: *\r\nDisallow: /admin\r\nAllow: /public/\r\n"
+
+        self.assertEqual(
+            Crawler.robots_crawl(DUMMY_URL, DUMMY_URL, robots_txt),
+            {"admin", "public/"},
+        )
+
+    def test_robots_crawl_ignores_trailing_comments_and_whitespace(self):
+        robots_txt = (
+            "User-agent: *\n"
+            "Disallow: /private # internal only\n"
+            "Disallow: /tmp/\t\n"
+            "Allow: /search?q= \n"
+        )
+
+        self.assertEqual(
+            Crawler.robots_crawl(DUMMY_URL, DUMMY_URL, robots_txt),
+            {"private", "tmp/", "search?q="},
+        )
+
     def test_text_crawl_releases_response_body(self):
         self.assert_body_is_released(
             Crawler.text_crawl,

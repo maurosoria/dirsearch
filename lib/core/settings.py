@@ -172,7 +172,9 @@ READ_RESPONSE_ERROR_REGEX = r"(ChunkedEncodingError|StreamConsumedError|Unrewind
 
 URI_REGEX = r"^[a-z]{2,}:"
 
-ROBOTS_TXT_REGEX = r"(?:Allow|Disallow): /(.*)"
+# A robots.txt path ends at whitespace (including the CR of CRLF line endings)
+# or at the start of a "#" comment (RFC 9309, section 2.2)
+ROBOTS_TXT_REGEX = r"(?:Allow|Disallow): /([^\s#]*)"
 
 UNKNOWN = "unknown"
 
