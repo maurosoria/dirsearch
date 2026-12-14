@@ -51,26 +51,68 @@ Add `--log scan.log` to the failing command. The log includes DEBUG messages
 without `--verbose`; that flag changes terminal presentation. Normal wildcard
 and duplicate-threshold discards now include their cause and response lengths.
 See [calibration safeguards](filter-configuration.md#distinct-content-safeguards)
-for the scope of those messages. Bodies and arbitrary HTTP headers are not logged.
+for the scope of those messages.
+
+`RESPONSE` records include the engine, actual HTTP response version, content
+encoding, reported and retained lengths, capture completeness, a bounded
+digest, redirect-hop count and final URL.
+The version comes from urllib3, HTTPX or reqwest, not an assumption about the
+engine default. It is `unknown` when the adapter does not expose it, including
+the native byte-preserving raw HTTP fallback. `RESPONSE_DECISION` records
+distinguish `match`, `excluded`, `wildcard` and `duplicate` in the Python
+classification stages used by all engines.
+Existing calibration messages provide the more specific wildcard/threshold
+reason where applicable.
+
+`reported_length` is the HTTP `Content-Length` when available. `display_length`
+is what dirsearch uses for display and filtering, and `retained_length` counts
+the decoded bytes available to the engine's Python response object. Captures
+up to 64 KiB get `retained_sha256`. Larger captures get `prefix_sha256` for the
+first 64 KiB, and `hashed_length` records how many bytes were used. A prefix
+hash or `body_complete=false` cannot establish equality of complete responses.
+Native prefilters send their reason (`native_filter`) and metadata without a
+body or digest.
+
+The diagnostic records omit bodies, cookies, authorization and arbitrary
+HTTP headers. Content encoding is restricted to known coding names. URLs in
+these records omit userinfo, queries and fragments. Review logs before sharing,
+especially URL paths, hashes of predictable bodies and dependency errors.
+
+Diagnostic hashing requires `--log`, which adds file I/O and at most 64 KiB
+of hashing per retained response. Native logging also returns metadata
+for otherwise compacted filter exclusions, without transferring their bodies;
+normal scans keep the existing compact progress-only path. Compare engines
+with logging enabled consistently, not against an unlogged performance run.
+
+For a filtering issue, repeat the failing command with `--log native.log`, then
+run the same target, wordlist, filters and concurrency with the Python engine
+and `--log python.log`. Include both logs and identify one missing path. This
+lets maintainers compare protocol, compression, captured content and decision
+without asking the reporter to calculate hashes manually. After upgrading a
+native build, run `dirsearch-build-native` to rebuild the matching extension.
 
 A portable way to package the log for an issue is:
 
 ```sh
-python3 -m zipfile -c scan-log.zip scan.log
+python3 -m zipfile -c scan-log.zip native.log python.log
 ```
 
-If rotation is enabled and `scan.log.1` exists, include it as an additional input
+If rotation is enabled and a `.log.1` backup exists, include it as an additional input
 to that command. This packages the existing logs; it does not collect config
 files, sessions or response artifacts automatically.
 
 ## Scope and verification
 
-This is ownership isolation, not a change to logging parity or scan execution.
-The native path's existing Python-side diagnostics use the run logger, but no
-per-request logging bridge is added to Rust. The native request loop and ABI,
-network behavior, CLI flags, dependencies and report/session formats are unchanged.
-Global options and other process-wide state still prevent claiming complete
-concurrent-controller isolation; see the [backlog](refactoring-backlog.md).
+The same run logger is borrowed by all three engines. Recent native builds
+advertise support for response diagnostics and opt-in filtered metadata in
+their existing ordered chunk delivery. An older compatible binary still works
+with unknown HTTP version and without metadata for compacted exclusions.
+Rebuild with `dirsearch-build-native` to enable those fields.
+
+No new CLI flags, dependencies, report formats or session formats are introduced.
+The diagnostics do not change HTTP negotiation or establish why a remote CDN
+or WAF responded differently. Complete concurrent-controller isolation remains
+a separate [backlog](refactoring-backlog.md) acceptance step.
 
 Regression tests cover independent destinations and policies, redacted
 tracebacks, rotation, disabled logging, no root propagation or named-registry
