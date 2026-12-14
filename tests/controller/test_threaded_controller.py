@@ -104,7 +104,7 @@ class TestThreadedControllerDeadlines(TestCase):
                     QuitInterrupt,
                     "Runtime exceeded the maximum set by the user",
                 ):
-                    controller.start()
+                    controller.start(start_time=100)
             finally:
                 fuzzer.quit()
                 for worker in fuzzer._threads:
@@ -171,7 +171,7 @@ class TestThreadedControllerDeadlines(TestCase):
                     "Threaded scan did not stop safely",
                 ),
             ):
-                controller.start()
+                controller.start(start_time=100)
         finally:
             release.set()
             fuzzer.quit()

@@ -44,7 +44,7 @@ class TestControllerFilterConfig(TestCase):
                     def set_target(controller, url):
                         controller.target_progress.url = url
 
-                    def start(controller):
+                    def start(controller, _start_time):
                         fuzzer = controller.fuzzer
                         fuzzers.append(fuzzer)
                         self.assertIsInstance(fuzzer, fuzzer_class)
