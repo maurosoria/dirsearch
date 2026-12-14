@@ -7,6 +7,21 @@ dirsearch release builds produce two downloadable formats:
 
 PyInstaller binaries are convenient, but some antivirus engines flag PyInstaller bootloaders heuristically. Use the portable folder archives when a single-file executable is blocked.
 
+## Package versions
+
+`dirsearch` and `dirsearch-native` are separate Python distributions. The main
+application's runtime version is `VERSION` in `lib/core/settings.py`.
+`setup.py` reads that value when generating package metadata, so the version
+reported by `dirsearch --version` and the wheel metadata come from one source.
+The root `pyproject.toml` declares the version as dynamic for this reason.
+
+The optional native extension has its own version because its compiled API
+can change independently of the CLI. Keep `native/pyproject.toml`,
+`native/Cargo.toml`, and the expected version in `lib/core/native_runtime.py`
+in sync. When packaging a release, use the native sources from the same
+checkout as the application. For example, the `v0.5.0` tag contains native
+version `0.1.0`.
+
 ## Supported Release Targets
 
 | Platform | Architecture | PyInstaller | Portable folder | Docker |
