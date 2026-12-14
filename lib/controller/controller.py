@@ -898,16 +898,18 @@ class Controller:
 
         try:
             if self.config.execution.engine is ScanEngine.ASYNC:
-                timeout, _ = self.get_time_limit(start_time)
+                timeout, timeout_error = self.get_time_limit(start_time)
                 request = self.resources.requester.request(self.target_progress.base_path)
                 if timeout is not None:
                     request = asyncio.wait_for(request, timeout)
-                response = self.resources.loop.run_until_complete(request)
+                try:
+                    response = self.resources.loop.run_until_complete(request)
+                except asyncio.TimeoutError as error:
+                    if timeout_error is None:
+                        raise
+                    raise timeout_error from error
             else:
                 response = self.resources.requester.request(self.target_progress.base_path)
-        except asyncio.TimeoutError:
-            self.get_time_limit(start_time)
-            raise
         except RequestException as error:
             self.raise_error(error)
             self.append_error_log(error)

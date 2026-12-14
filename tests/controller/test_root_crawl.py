@@ -11,7 +11,7 @@ from lib.core.target_progress import TargetProgress
 from lib.core.scan_run_state import ScanRunState
 from lib.core.option_defaults import default_options
 from lib.core.discovery_config import DiscoveryConfig
-from lib.core.exceptions import RequestException, SkipTargetInterrupt
+from lib.core.exceptions import QuitInterrupt, RequestException, SkipTargetInterrupt
 from lib.core.execution_config import ExecutionConfig, ScanEngine
 
 
@@ -132,28 +132,41 @@ class TestRootCrawl(TestCase):
         requester.request.assert_awaited_once_with("base/")
         self.assertEqual(controller.dictionary.extra, ["root-only"])
 
-    def test_async_root_request_stops_at_target_deadline(self):
+    def test_async_root_request_raises_the_interrupt_for_the_first_deadline(self):
         async def blocked_request(_path):
             await asyncio.Event().wait()
 
-        requester = Mock()
-        requester.request = AsyncMock(side_effect=blocked_request)
-        controller = create_controller(requester, crawl=True, engine=ScanEngine.ASYNC)
-        controller.config = RunConfig(
-            execution=ExecutionConfig(engine=ScanEngine.ASYNC, target_max_time=0.05),
-            discovery=DiscoveryConfig(crawl=True),
-        )
-        controller.resources.loop = asyncio.new_event_loop()
-        controller.start_time = time.time()
-        target_start_time = time.time()
+        for max_time, target_max_time, interrupt in (
+            (1, 0.01, SkipTargetInterrupt),
+            (0.01, 1, QuitInterrupt),
+            (0.01, 0.01, QuitInterrupt),
+        ):
+            with self.subTest(max_time=max_time, target_max_time=target_max_time):
+                requester = Mock()
+                requester.request = AsyncMock(side_effect=blocked_request)
+                controller = create_controller(requester, crawl=True, engine=ScanEngine.ASYNC)
+                controller.config = RunConfig(
+                    execution=ExecutionConfig(
+                        engine=ScanEngine.ASYNC,
+                        max_time=max_time,
+                        target_max_time=target_max_time,
+                    ),
+                    discovery=DiscoveryConfig(crawl=True),
+                )
+                controller.resources.loop = asyncio.new_event_loop()
+                controller.start_time = 100.0
 
-        try:
-            with self.assertRaises(SkipTargetInterrupt):
-                controller.crawl_target(target_start_time)
-        finally:
-            controller.resources.loop.close()
+                try:
+                    # The event loop deadline can expire before the wall clock advances.
+                    with (
+                        patch("lib.controller.controller.time.time", return_value=100.0),
+                        self.assertRaises(interrupt),
+                    ):
+                        controller.crawl_target(start_time=100.0)
+                finally:
+                    controller.resources.loop.close()
 
-        requester.request.assert_awaited_once_with("base/")
+                requester.request.assert_awaited_once_with("base/")
 
     def test_crawled_html_paths_are_resolved_before_queueing(self):
         controller = create_controller(Mock())
