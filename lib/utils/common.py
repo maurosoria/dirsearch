@@ -64,13 +64,6 @@ def lstrip_once(string, pattern):
     return string
 
 
-def rstrip_once(string, pattern):
-    if string.endswith(pattern):
-        return string[:-len(pattern)]
-
-    return string
-
-
 # Some characters are denied in file name by Windows
 def get_valid_filename(string):
     for char in INVALID_CHARS_FOR_WINDOWS_FILENAME:
@@ -83,13 +76,13 @@ def get_readable_size(num):
     base = 1024
     units = ("B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB")
 
-    for unit in units:
+    for unit in units[:-1]:
         if -base < num < base:
             return f"{num}{unit}"
 
         num = round(num / base)
 
-    return f"{num}TB"
+    return f"{num}{units[-1]}"
 
 
 def get_response_length(headers, body_length):
