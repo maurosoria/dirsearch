@@ -21,6 +21,7 @@ from xml.etree import ElementTree as ET
 from lib.core.decorators import locked
 from lib.core.settings import DEFAULT_ENCODING
 from lib.report.factory import BaseReport, StructuredFileReportMixin
+from lib.utils import safe_xml
 
 
 class XMLReport(StructuredFileReportMixin, BaseReport):
@@ -31,7 +32,7 @@ class XMLReport(StructuredFileReportMixin, BaseReport):
         return ET.Element("dirsearchscan", args=self.metadata.command, time=self.metadata.start_time)
 
     def parse(self, file):
-        root = ET.parse(file).getroot()
+        root = safe_xml.parse_file(file).getroot()
         if root.tag != "dirsearchscan":
             raise ValueError(
                 f"Invalid dirsearch XML report structure: expected root "
