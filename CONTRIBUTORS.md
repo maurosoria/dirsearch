@@ -90,7 +90,7 @@
 - [ChrisJr404](https://github.com/ChrisJr404)
 - [liangzaihuanyv](https://github.com/liangzaihuanyv)
 - [Alpenj](https://github.com/Alpenj)
-
+- [Naman God](https://github.com/qwertyman1234)
 
 Special thanks to all the people who are named here!
 
