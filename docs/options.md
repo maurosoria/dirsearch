@@ -33,7 +33,8 @@ Options:
   Dictionary Settings:
     -w WORDLISTS, --wordlists=WORDLISTS
                         Wordlist files or directories contain wordlists
-                        (separated by commas)
+                        (separated by commas). Use - to read a wordlist from
+                        STDIN
     --wordlist-categories=WORDLIST_CATEGORIES
                         Comma-separated wordlist category names (e.g.
                         common,conf,web). Use 'all' to include all bundled

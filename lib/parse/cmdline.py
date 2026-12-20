@@ -249,7 +249,7 @@ def parse_arguments(arguments: list[str] | None = None) -> Values:
         "--wordlists",
         action="store",
         dest="wordlists",
-        help="Wordlist files or directories contain wordlists (separated by commas)",
+        help="Wordlist files or directories contain wordlists (separated by commas). Use - to read a wordlist from STDIN",
     )
     dictionary.add_option(
         "--wordlist-categories",
