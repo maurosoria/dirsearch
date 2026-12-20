@@ -197,6 +197,46 @@ class TestStructuredFileReports(TestCase):
 
             self.assertEqual(Path(destination).read_text(encoding="utf-8"), foreign)
 
+    def test_existing_xml_with_entity_declarations_is_rejected_before_scanning(self):
+        payloads = (
+            '<?xml version="1.0"?><!DOCTYPE dirsearchscan ['
+            '<!ENTITY a "dirsearch">]><dirsearchscan args="x" time="t">&a;</dirsearchscan>',
+            '<?xml version="1.0"?><!DOCTYPE dirsearchscan ['
+            '<!ENTITY x SYSTEM "file:///etc/hostname">]>'
+            '<dirsearchscan args="x" time="t">&x;</dirsearchscan>',
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            for index, payload in enumerate(payloads):
+                with self.subTest(payload=index):
+                    destination = os.path.join(directory, f"entities-{index}.xml")
+                    Path(destination).write_text(payload, encoding="utf-8")
+
+                    report = XMLReport()
+                    with self.assertRaises(FileExistsException):
+                        report.initiate(destination)
+
+                    self.assertEqual(Path(destination).read_text(encoding="utf-8"), payload)
+
+    def test_existing_xml_with_entity_declarations_is_rejected_before_scanning(self):
+        payloads = (
+            '<?xml version="1.0"?><!DOCTYPE dirsearchscan ['
+            '<!ENTITY a "dirsearch">]><dirsearchscan args="x" time="t">&a;</dirsearchscan>',
+            '<?xml version="1.0"?><!DOCTYPE dirsearchscan ['
+            '<!ENTITY x SYSTEM "file:///etc/hostname">]>'
+            '<dirsearchscan args="x" time="t">&x;</dirsearchscan>',
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            for index, payload in enumerate(payloads):
+                with self.subTest(payload=index):
+                    destination = os.path.join(directory, f"entities-{index}.xml")
+                    Path(destination).write_text(payload, encoding="utf-8")
+
+                    report = XMLReport()
+                    with self.assertRaises(FileExistsException):
+                        report.initiate(destination)
+
+                    self.assertEqual(Path(destination).read_text(encoding="utf-8"), payload)
+    
     def test_truncated_final_record_recovers_only_complete_entries(self):
         with tempfile.TemporaryDirectory() as directory:
             for report_class, extension in STRUCTURED_REPORTS:
