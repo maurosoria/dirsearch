@@ -943,7 +943,10 @@ class AsyncRequester(BaseRequester):
                 request = session.build_request(
                     self.config.method,
                     url,
-                    headers=self._request_headers(),
+                    # HTTPX defaults to ASCII; requests sends ISO-8859-1
+                    headers=httpx.Headers(
+                        self._request_headers(), encoding="iso-8859-1"
+                    ),
                     content=self.config.body,
                     extensions={
                         "target": join_request_target(

@@ -18,7 +18,7 @@
 
 from __future__ import annotations
 
-from email.parser import BytesParser
+from email.parser import Parser
 
 from lib.core.settings import NEW_LINE
 from lib.core.structures import CaseInsensitiveDict
@@ -44,7 +44,12 @@ class HeadersParser:
         if not headers:
             return {}
 
-        return dict(BytesParser().parsebytes(headers.encode()))
+        # Reject text that is not valid Unicode, such as undecodable arguments
+        headers.encode()
+
+        # BytesParser would return non-ASCII values as email.header.Header
+        # objects, which can't be sent
+        return dict(Parser().parsestr(headers))
 
     @staticmethod
     def dict_to_str(headers: dict[str, str]) -> str:
