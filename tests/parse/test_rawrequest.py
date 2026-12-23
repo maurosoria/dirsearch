@@ -74,6 +74,15 @@ class TestRawRequestParser(TestCase):
             {"host": "example.com", "content-type": "application/octet-stream"},
         )
 
+    def test_non_ascii_header_bytes_are_preserved(self):
+        request = parse_raw_content(
+            b"GET / HTTP/1.1\r\nHost: example.com\r\nCookie: city=K\xc3\xb6ln\r\n\r\n"
+        )
+
+        self.assertEqual(
+            request.headers["cookie"].encode("iso-8859-1"), b"city=K\xc3\xb6ln"
+        )
+
     def test_origin_form_requires_host_header(self):
         with self.assertRaises(InvalidRawRequest):
             parse_raw_content(b"GET /admin HTTP/1.1\r\n\r\n")

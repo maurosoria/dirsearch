@@ -31,6 +31,16 @@ Header3:
         expected_dict = {"Header1": "foo", "Header2": "bar", "Header3": ""}
         self.assertEqual(HeadersParser.str_to_dict(test_str.strip()), expected_dict, "Raw headers to dictionary converter gives unexpected result")
 
+    def test_non_ascii_value_stays_a_string(self):
+        self.assertEqual(
+            HeadersParser.str_to_dict("X-Name: Zo\u00eb\nX-City: \u6771\u4eac"),
+            {"X-Name": "Zo\u00eb", "X-City": "\u6771\u4eac"},
+        )
+
+    def test_invalid_unicode_is_rejected(self):
+        with self.assertRaises(UnicodeError):
+            HeadersParser("X-Name: \udcff")
+
     def test_dict_to_str(self):
         test_dict = {"foo": "bar"}
         expected_str = "foo: bar"
