@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 from pathlib import Path
 
@@ -58,6 +59,6 @@ def parse_file(path: str | Path):
     data = Path(path).read_bytes()
     reject_unsafe_xml_markup(data)
     try:
-        return ElementTree.parse(path)
+        return ElementTree.parse(io.BytesIO(data), forbid_dtd=True)
     except DefusedXmlException as error:
         raise UnsafeXML("Unsafe XML markup is not supported") from error

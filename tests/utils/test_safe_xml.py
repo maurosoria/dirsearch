@@ -1,6 +1,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 from lib.utils import safe_xml
@@ -29,6 +30,32 @@ class TestSafeXML(TestCase):
             tree = safe_xml.parse_file(xml_file)
 
         self.assertEqual(tree.getroot().findtext("item"), "ok")
+
+    def test_parse_file_uses_the_bytes_checked_for_unsafe_markup(self):
+        with TemporaryDirectory() as directory:
+            xml_file = Path(directory, "report.xml")
+            xml_file.write_bytes(b"<original/>")
+            check = safe_xml.reject_unsafe_xml_markup
+
+            def replace_after_check(data):
+                check(data)
+                xml_file.write_bytes(b"<replacement/>")
+                return data
+
+            with patch.object(safe_xml, "reject_unsafe_xml_markup", replace_after_check):
+                tree = safe_xml.parse_file(xml_file)
+
+            self.assertEqual(tree.getroot().tag, "original")
+            self.assertEqual(xml_file.read_bytes(), b"<replacement/>")
+
+    def test_parse_file_rejects_dtd_even_without_markup_check(self):
+        with TemporaryDirectory() as directory:
+            xml_file = Path(directory, "report.xml")
+            xml_file.write_bytes(b"<!DOCTYPE root><root/>")
+
+            with patch.object(safe_xml, "reject_unsafe_xml_markup"):
+                with self.assertRaises(UnsafeXML):
+                    safe_xml.parse_file(xml_file)
 
     def test_invalid_xml_still_raises_parse_error(self):
         with self.assertRaises(ElementTree.ParseError):
