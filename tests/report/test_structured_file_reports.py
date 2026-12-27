@@ -197,6 +197,41 @@ class TestStructuredFileReports(TestCase):
 
             self.assertEqual(Path(destination).read_text(encoding="utf-8"), foreign)
 
+    def test_existing_xml_rejects_dtds_without_modifying_the_report(self):
+        documents = {
+            "doctype": b"<!DOCTYPE dirsearchscan><dirsearchscan/>",
+            "internal": (
+                b'<!DOCTYPE dirsearchscan [<!ENTITY label "saved">]>'
+                b'<dirsearchscan args="&label;"/>'
+            ),
+            "external": (
+                b'<!DOCTYPE dirsearchscan [<!ENTITY label SYSTEM "unused.txt">]>'
+                b"<dirsearchscan/>"
+            ),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            for name, document in documents.items():
+                with self.subTest(name=name):
+                    destination = Path(directory) / f"{name}.xml"
+                    destination.write_bytes(document)
+
+                    with self.assertRaises(FileExistsException):
+                        XMLReport().initiate(str(destination))
+
+                    self.assertEqual(destination.read_bytes(), document)
+
+    def test_existing_xml_accepts_escaped_text(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "existing.xml"
+            document = b'<dirsearchscan args="a &amp; b &lt; c"/>'
+            destination.write_bytes(document)
+
+            report = XMLReport()
+            report.initiate(str(destination))
+
+            self.assertEqual(report.parse(str(destination)).attrib["args"], "a & b < c")
+            self.assertEqual(destination.read_bytes(), document)
+
     def test_truncated_final_record_recovers_only_complete_entries(self):
         with tempfile.TemporaryDirectory() as directory:
             for report_class, extension in STRUCTURED_REPORTS:
