@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import codecs
 from dataclasses import dataclass
 from urllib.parse import urlsplit, urlunsplit
 
@@ -39,9 +40,9 @@ class RawRequest:
 
 def _raw_bytes(raw_content: str | bytes) -> bytes:
     if isinstance(raw_content, bytes):
-        return raw_content
+        return raw_content.removeprefix(codecs.BOM_UTF8)
 
-    return raw_content.encode()
+    return raw_content.removeprefix("\ufeff").encode()
 
 
 def _split_head_body(raw_content: bytes) -> tuple[bytes, bytes | None]:
