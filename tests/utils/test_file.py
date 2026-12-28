@@ -32,6 +32,15 @@ class TestFileUtils(TestCase):
                 self.assertEqual(FileUtils.read("report.txt"), "report contents")
             self.assertTrue(file_handle.closed)
 
+    def test_text_readers_drop_a_utf8_bom(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "words.txt")
+            with open(path, "wb") as handle:
+                handle.write(b"\xef\xbb\xbfadmin\nbackup\n")
+
+            self.assertEqual(FileUtils.get_lines(path), ["admin", "backup"])
+            self.assertEqual(FileUtils.read(path), "admin\nbackup\n")
+
     def test_formats_datetime_for_cross_platform_paths(self):
         self.assertEqual(
             FileUtils.format_datetime_for_path("2026-09-13 07:30:45"),

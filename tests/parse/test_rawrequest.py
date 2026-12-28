@@ -12,6 +12,12 @@ class TestRawRequestParser(TestCase):
         request_file.write_bytes(raw_request)
         return str(request_file)
 
+    def test_utf8_bom_is_not_part_of_the_method(self):
+        raw = "\ufeffGET / HTTP/1.1\r\nHost: example.com\r\n\r\n"
+
+        for content in (raw, raw.encode("utf-8")):
+            self.assertEqual(parse_raw_content(content).method, "GET")
+
     def test_origin_form_request_target(self):
         with TemporaryDirectory() as directory:
             request_file = self._write_raw_request(

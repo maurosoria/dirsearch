@@ -110,7 +110,8 @@ class FileUtils:
 
     @staticmethod
     def read(file_name):
-        with open(file_name, "r") as file_handle:
+        # utf-8-sig drops the BOM that Windows editors prepend.
+        with open(file_name, "r", encoding="utf-8-sig") as file_handle:
             return file_handle.read()
 
     @staticmethod
@@ -133,7 +134,7 @@ class FileUtils:
 
     @staticmethod
     def get_lines(file_name: str) -> list[str]:
-        with open(file_name, "r", encoding="utf-8", errors="replace") as fd:
+        with open(file_name, "r", encoding="utf-8-sig", errors="replace") as fd:
             return fd.read().splitlines()
 
     @staticmethod
