@@ -55,6 +55,31 @@ class TestOptions(TestCase):
         self.assertEqual(raised.exception.code, 1)
         self.assertIn("Invalid --cidr:", output.getvalue())
 
+    def test_wordlist_dash_reads_the_wordlist_from_stdin(self):
+        with (
+            patch("sys.argv", ["dirsearch.py", "-u", "http://example.test", "-w", "-", "-e", "php"]),
+            patch("lib.core.options.read_stdin", return_value="admin\nlogin\n"),
+        ):
+            wordlists = parse_options()["wordlists"]
+
+        self.assertEqual(len(wordlists), 1)
+        self.addCleanup(lambda: os.path.exists(wordlists[0]) and os.remove(wordlists[0]))
+        with open(wordlists[0], encoding="utf-8") as spooled:
+            self.assertEqual(spooled.read(), "admin\nlogin\n")
+
+    def test_wordlist_dash_cannot_be_combined_with_stdin_targets(self):
+        output = io.StringIO()
+        with (
+            patch("sys.argv", ["dirsearch.py", "--stdin", "-w", "-", "-e", "php"]),
+            patch("lib.core.options.read_stdin", return_value="http://example.test\n"),
+            redirect_stderr(output),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            parse_options()
+
+        self.assertEqual(raised.exception.code, 1)
+        self.assertIn("--stdin and -w - cannot both read from standard input", output.getvalue())
+
     def test_client_certificate_and_key_must_be_used_together(self):
         with tempfile.NamedTemporaryFile() as identity_file:
             for flag in ("--cert-file", "--key-file"):

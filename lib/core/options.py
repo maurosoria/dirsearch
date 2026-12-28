@@ -18,9 +18,11 @@
 
 from __future__ import annotations
 
+import atexit
 import math
 import os
 import sys
+import tempfile
 import time
 from optparse import Values
 from typing import Any
@@ -559,6 +561,23 @@ def _resolve_wordlist_categories(categories: list[str]) -> list[str]:
     return resolved
 
 
+STDIN_WORDLIST = "-"
+
+
+# shortcut: stdin is spooled to a temporary file that is removed on exit, so a
+# session resumed later cannot re-read this wordlist; upgrade if that matters.
+def _stdin_wordlist(opt: Values) -> str:
+    if opt.stdin_urls:
+        _fail("--stdin and -w - cannot both read from standard input")
+
+    fd, path = tempfile.mkstemp(prefix="dirsearch-wordlist-", suffix=".txt")
+    atexit.register(lambda: os.path.exists(path) and os.remove(path))
+    with os.fdopen(fd, "w", encoding="utf-8", newline="") as wordlist:
+        wordlist.write(read_stdin())
+
+    return path
+
+
 def _resolve_wordlists(opt: Values) -> list[str]:
     wordlists = []
     wordlists.extend(_split_csv(opt.wordlists))
@@ -568,6 +587,10 @@ def _resolve_wordlists(opt: Values) -> list[str]:
 
     if not wordlists:
         wordlists = [FileUtils.build_path(SCRIPT_PATH, "db", "dicc.txt")]
+
+    if STDIN_WORDLIST in wordlists:
+        stdin_path = _stdin_wordlist(opt)
+        wordlists = [stdin_path if w == STDIN_WORDLIST else w for w in wordlists]
 
     expanded = []
     for wordlist in wordlists:
