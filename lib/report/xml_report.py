@@ -21,22 +21,31 @@ from xml.etree import ElementTree as ET
 from lib.core.decorators import locked
 from lib.core.settings import DEFAULT_ENCODING
 from lib.report.factory import BaseReport, StructuredFileReportMixin
+from lib.utils import safe_xml
 
 
 class XMLReport(StructuredFileReportMixin, BaseReport):
     __format__ = "xml"
     __extension__ = "xml"
+    _max_depth = 3
 
     def new(self):
         return ET.Element("dirsearchscan", args=self.metadata.command, time=self.metadata.start_time)
 
     def parse(self, file):
-        root = ET.parse(file).getroot()
+        root = safe_xml.parse_file(file).getroot()
         if root.tag != "dirsearchscan":
             raise ValueError(
                 f"Invalid dirsearch XML report structure: expected root "
                 f"'dirsearchscan', got '{root.tag}'",
             )
+
+        pending = [(root, 1)]
+        while pending:
+            element, depth = pending.pop()
+            if depth > self._max_depth:
+                raise ValueError("Invalid dirsearch XML report structure: nesting is too deep")
+            pending.extend((child, depth + 1) for child in element)
         return root
 
     def _state_for_journal(self, root):
