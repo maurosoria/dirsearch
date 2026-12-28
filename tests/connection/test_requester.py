@@ -2108,6 +2108,30 @@ class TestCookieSessionParity(BaseRequesterTestCase, IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual(server.cookies, [None, "session=native"])
 
+    def test_sync_requester_sends_non_ascii_cookie(self):
+        self.options["headers"] = {"Cookie": "city=K\u00f6ln"}
+        with RequestTargetServer() as server:
+            requester = Requester(RequestConfig.from_options(self.options))
+            requester.set_url(server.url)
+            try:
+                requester.request("cookie/set")
+            finally:
+                requester.close()
+
+        self.assertEqual(server.cookies, ["city=K\u00f6ln"])
+
+    async def test_async_requester_sends_non_ascii_cookie(self):
+        self.options["headers"] = {"Cookie": "city=K\u00f6ln"}
+        with RequestTargetServer() as server:
+            requester = AsyncRequester(RequestConfig.from_options(self.options))
+            requester.set_url(server.url)
+            try:
+                await requester.request("cookie/set")
+            finally:
+                await requester.close()
+
+        self.assertEqual(server.cookies, ["city=K\u00f6ln"])
+
     def test_sync_retry_reuses_cookie_from_truncated_response(self):
         self.options["max_retries"] = 1
         with RequestTargetServer() as server:
