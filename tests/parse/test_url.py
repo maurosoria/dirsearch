@@ -109,3 +109,8 @@ class TestURLParsers(TestCase):
         self.assertEqual(same_origin_path(base_url, "admin/"), "admin/")
         self.assertEqual(same_origin_path(base_url, "/admin/"), "admin/")
         self.assertIsNone(same_origin_path(base_url, "//other.example/admin/"))
+    def test_parse_path_keeps_query_and_fragment_out_of_the_path(self):
+        self.assertEqual(parse_path("example.com?next=/admin"), "")
+        self.assertEqual(parse_path("example.com#section/admin"), "")
+        self.assertEqual(parse_path("https://example.com?next=/admin"), "")
+        self.assertEqual(parse_path("example.com/foo?next=/admin"), "foo?next=/admin")

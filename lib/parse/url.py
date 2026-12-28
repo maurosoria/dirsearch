@@ -90,9 +90,14 @@ def parse_path(value: str) -> str:
         ):
             raise ValueError
 
-        return "/".join(url.split("/")[1:])
+        
     except ValueError:
         return lstrip_once(value, "/")
+    indexes = [url.find(char) for char in "/?#"]
+    indexes = [index for index in indexes if index != -1]
+    if not indexes:
+        return ""
+    return lstrip_once(url[min(indexes):], "/")
 
 
 def ensure_trailing_path_slash(url: str) -> str:
