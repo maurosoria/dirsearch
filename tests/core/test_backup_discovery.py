@@ -116,6 +116,25 @@ class TestBackupDiscoveryCallback(TestCase):
         self.assertIn("test.bak", controller.dictionary._extra)
         self.assertIn("test.php~", controller.dictionary._extra)
 
+    def test_candidates_are_relative_to_the_directory_being_scanned(self):
+        for directory, path, queued_file in (
+            ("app/", "app/admin/test.php", "admin/test.php"),
+            ("app/admin/", "app/admin/test.php", "test.php"),
+            ("app/admin/old/", "app/admin/old/test.php", "test.php"),
+            # --deep-recursive also scans the parents of the target path.
+            ("", "test.php", "test.php"),
+        ):
+            with self.subTest(directory=directory, path=path):
+                controller = self._controller()
+                controller.target_progress.directories = [directory, "app/next/"]
+
+                controller.match_callback(response_for(path))
+
+                self.assertEqual(
+                    controller.dictionary._extra,
+                    list(generate_backup_paths(queued_file)),
+                )
+
     def test_honors_excluded_extensions_for_dynamic_candidates(self):
         self.options["exclude_extensions"] = ("bak", "zip")
         controller = self._controller()

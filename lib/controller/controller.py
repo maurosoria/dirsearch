@@ -925,10 +925,17 @@ class Controller:
         self.add_crawled_paths(response)
 
     def add_crawled_paths(self, response: BaseResponse) -> None:
+        directory = self.target_progress.current_directory
         for path in Crawler.crawl(response):
-            path = lstrip_once(path, self.target_progress.base_path)
-            if not self._is_excluded_subdir(path):
-                self.dictionary.add_extra(path)
+            if self._is_excluded_subdir(
+                lstrip_once(path, self.target_progress.base_path)
+            ):
+                continue
+
+            # The fuzzer prepends the current directory to every queued path,
+            # so a link outside of it cannot be requested from this queue.
+            if path.startswith(directory):
+                self.dictionary.add_extra(lstrip_once(path, directory))
 
     def reset_consecutive_errors(self, response: BaseResponse) -> None:
         self.run_state.consecutive_errors = 0
@@ -1051,7 +1058,9 @@ class Controller:
             self.add_crawled_paths(response)
 
         if discovery.find_backup:
-            path = lstrip_once(response.path, self.target_progress.base_path)
+            path = lstrip_once(
+                response.path, self.target_progress.current_directory
+            )
             for backup_path in generate_backup_paths(path):
                 self.dictionary.add_extra(backup_path)
 
