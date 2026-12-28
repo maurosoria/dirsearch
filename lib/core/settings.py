@@ -145,7 +145,13 @@ DEFAULT_HEADERS = MappingProxyType({
 
 
 def _get_default_session_dir() -> str:
-    if getattr(sys, "frozen", False) or hasattr(sys, "_MEIPASS"):
+    is_bundled = getattr(sys, "frozen", False) or hasattr(sys, "_MEIPASS")
+    # Installed packages do not ship pyproject.toml. Their directory goes away
+    # with the environment or the Homebrew version, so keep sessions out of it.
+    is_source_tree = os.path.isfile(
+        FileUtils.build_path(SCRIPT_PATH, "pyproject.toml")
+    )
+    if is_bundled or not is_source_tree:
         home_dir = os.path.expanduser("~")
         return FileUtils.build_path(home_dir, ".dirsearch", "sessions")
     return FileUtils.build_path(SCRIPT_PATH, "sessions")

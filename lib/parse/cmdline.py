@@ -369,7 +369,7 @@ def parse_arguments(arguments: list[str] | None = None) -> Values:
         metavar="PATH",
         help=(
             "Directory to search for resumable sessions (default: dirsearch path "
-            "/sessions, or $HOME/.dirsearch/sessions when bundled)"
+            "/sessions, or $HOME/.dirsearch/sessions when installed or bundled)"
         ),
     )
     general.add_option(

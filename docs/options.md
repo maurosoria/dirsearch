@@ -76,7 +76,7 @@ Options:
     --sessions-dir=PATH
                         Directory to search for resumable sessions (default:
                         dirsearch path /sessions, or $HOME/.dirsearch/sessions
-                        when bundled)
+                        when installed or bundled)
     -a, --async         Enable asynchronous mode
     --sync, --no-async  Use synchronous Python mode
     -r, --recursive     Brute-force recursively
