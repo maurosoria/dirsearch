@@ -27,3 +27,11 @@ class TestTargetProgress(TestCase):
         second = TargetProgress(directories=directories)
         first.directories.pop(0)
         self.assertEqual(second.directories, directories)
+
+    def test_current_directory_is_the_first_job_or_the_starting_path(self):
+        progress = TargetProgress(base_path="app/")
+        self.assertEqual(progress.current_directory, "app/")
+        progress.directories.extend(["app/admin/", "app/next/"])
+        self.assertEqual(progress.current_directory, "app/admin/")
+        progress.directories.pop(0)
+        self.assertEqual(progress.current_directory, "app/next/")

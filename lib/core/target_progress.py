@@ -25,3 +25,8 @@ class TargetProgress:
 
     def __post_init__(self) -> None:
         self.directories = list(self.directories)
+
+    @property
+    def current_directory(self) -> str:
+        """Return the directory that dynamically queued paths are relative to."""
+        return self.directories[0] if self.directories else self.base_path

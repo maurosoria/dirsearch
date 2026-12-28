@@ -178,6 +178,39 @@ class TestRootCrawl(TestCase):
             {"assets/api", "render?size=1", "render?size=2"},
         )
 
+    def test_crawled_paths_are_relative_to_the_directory_being_scanned(self):
+        for directories, expected in (
+            (["base/", "base/assets/"], {"assets/api", "render?size=1", "render?size=2"}),
+            # Links outside of the current directory cannot be requested from it.
+            (["base/assets/", "base/next/"], {"api"}),
+            (["base/assets/api/"], set()),
+        ):
+            with self.subTest(directories=directories):
+                controller = create_controller(Mock())
+                controller.target_progress.directories = directories
+
+                controller.add_crawled_paths(resolved_html_response())
+
+                self.assertEqual(set(controller.dictionary.extra), expected)
+
+    def test_nested_exclusions_apply_while_scanning_a_subdirectory(self):
+        controller = create_controller(Mock())
+        controller.config = RunConfig(
+            discovery=DiscoveryConfig(crawl=True, exclude_subdirs=["assets/private/"])
+        )
+        controller.target_progress.directories = ["base/assets/"]
+
+        controller.add_crawled_paths(
+            NativeResponse(
+                "https://example.test/base/assets/page",
+                200,
+                [("Content-Type", "text/html")],
+                b'<a href="private/key">key</a><a href="public/key">key</a>',
+            )
+        )
+
+        self.assertEqual(controller.dictionary.extra, ["public/key"])
+
     def test_threaded_and_native_root_requests_ignore_source_flags(self):
         for engine in (ScanEngine.THREADED, ScanEngine.NATIVE):
             with self.subTest(engine=engine):

@@ -27,6 +27,9 @@ EXPECTED_MATCH_PATHS = {
     "/crawl-child",
     "/crawl-only",
     "/found/",
+    "/found/nested-child",
+    "/found/page.php",
+    "/found/page.php.bak",
     "/redirect",
 }
 
@@ -53,6 +56,16 @@ class BackendContractHandler(BaseHTTPRequestHandler):
             self.send_body(b"unique crawl child", status=201)
         elif self.path == "/found/":
             self.send_body(b"unique recursive directory", status=201)
+        elif self.path == "/found/page.php":
+            self.send_body(
+                b'<html><a href="/found/nested-child">nested child</a></html>',
+                content_type="text/html",
+                status=201,
+            )
+        elif self.path == "/found/page.php.bak":
+            self.send_body(b"unique nested backup file", status=201)
+        elif self.path == "/found/nested-child":
+            self.send_body(b"unique child linked in a subdirectory", status=201)
         elif self.path == "/redirect":
             self.send_response(302)
             self.send_header("Location", "/redirect/")
@@ -120,7 +133,9 @@ class TestBackendEndToEndContract(TestCase):
             wordlist = directory / "wordlist.txt"
             config = directory / "config.ini"
             report = directory / "report.json"
-            wordlist.write_text("found/\nredirect\nwildcard\n", encoding="utf-8")
+            wordlist.write_text(
+                "found/\npage.php\nredirect\nwildcard\n", encoding="utf-8"
+            )
             config.write_text("", encoding="utf-8")
 
             command = [
@@ -143,6 +158,7 @@ class TestBackendEndToEndContract(TestCase):
                 "--retries",
                 "0",
                 "--crawl",
+                "--find-backup",
                 "--recursive",
                 "--max-recursion-depth",
                 "1",
