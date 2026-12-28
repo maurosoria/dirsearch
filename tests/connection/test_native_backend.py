@@ -796,6 +796,7 @@ class TestNativeHTTPBackend(TestCase):
             backend = NativeHTTPBackend(
                 RequestConfig.from_options(self.options),
                 filter_config=FilterConfig.from_options(self.options),
+                logger=Mock(disabled=False),
             )
             processed_count = backend.scan_chunks(
                 "https://example.com/",
@@ -816,6 +817,8 @@ class TestNativeHTTPBackend(TestCase):
         engine = fake_native.engines[0]
         self.assertEqual(engine.calls, [])
         self.assertEqual(len(engine.chunk_calls), 1)
+        self.assertNotIn("include_filtered", engine.chunk_calls[0][1])
+        self.assertIsNone(received[0].events[0].response.http_version)
 
     def test_scan_chunks_keep_owned_paths_in_rust(self):
         fake_native = FakeNativeModule(

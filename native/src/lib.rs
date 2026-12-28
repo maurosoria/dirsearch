@@ -55,6 +55,7 @@ mod tests;
 fn dirsearch_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     // Python checks this value before using the tightly coupled native API.
     module.add("__version__", env!("CARGO_PKG_VERSION"))?;
+    module.add("RESPONSE_DIAGNOSTICS", true)?;
     module.add_function(wrap_pyfunction!(generate_wordlist, module)?)?;
     module.add_function(wrap_pyfunction!(generate_wordlist_owned, module)?)?;
     module.add_class::<NativeFilterConfig>()?;
