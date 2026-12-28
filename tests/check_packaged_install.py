@@ -229,6 +229,8 @@ def main() -> None:
             store.close()
 
     package_root = Path(settings.__file__).resolve().parents[2]
+    session_dir = Path(settings.DEFAULT_SESSION_DIR)
+    assert session_dir == Path.home() / ".dirsearch" / "sessions", session_dir
     assert (package_root / "config.ini").is_file()
     assert (package_root / "db" / "categories" / "aggressive.txt").is_file()
     assert (package_root / "db" / "categories" / "common.txt").is_file()

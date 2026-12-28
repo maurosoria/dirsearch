@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 - Added opt-in backup discovery for matched files.
+- Installed packages now save sessions in `$HOME/.dirsearch/sessions` instead of `site-packages`, so a Homebrew upgrade or a new environment no longer deletes them.
 
 - Split CLI help into common (`-h` / `--help`) and complete (`-hh` / `--help-all`) views.
 - Documented the complete template wordlist placeholder reference.

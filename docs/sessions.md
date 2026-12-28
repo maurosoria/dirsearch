@@ -74,8 +74,11 @@ python3 dirsearch.py --list-sessions --sessions-dir /path/to/sessions
 
 Default session locations:
 
-- Source install: `<dirsearch>/sessions/`
-- Bundled binary: `$HOME/.dirsearch/sessions/`
+- Source checkout, Docker image or portable folder: `<dirsearch>/sessions/`
+- Installed package (pip, Homebrew) or bundled binary: `$HOME/.dirsearch/sessions/`
+
+Earlier versions saved the sessions of installed packages inside the package
+itself. Use `--sessions-dir` to list or resume the ones that are still there.
 
 ## Output History
 
