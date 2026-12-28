@@ -59,6 +59,7 @@ fn dirsearch_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(generate_wordlist_owned, module)?)?;
     module.add_class::<NativeFilterConfig>()?;
     module.add_class::<NativeHttpEngine>()?;
+    module.add("TLS_SERVER_VERIFICATION", true)?;
     module.add_class::<NativeHttpSession>()?;
     module.add_class::<NativeHttpResult>()?;
     module.add_class::<NativeWordlist>()?;

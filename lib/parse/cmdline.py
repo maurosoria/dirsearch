@@ -65,6 +65,7 @@ COMMON_HELP_OPTIONS = frozenset(
         "--data",
         "--header",
         "--follow-redirects",
+        "--verify-tls",
         "--random-agent",
         "--user-agent",
         "--cookie",
@@ -735,6 +736,12 @@ def parse_arguments(arguments: list[str] | None = None) -> Values:
         action="store_true",
         dest="follow_redirects",
         help="Follow HTTP redirects",
+    )
+    request.add_option(
+        "--verify-tls",
+        action="store_true",
+        dest="verify_tls",
+        help="Verify HTTPS server certificates and hostnames",
     )
     request.add_option(
         "--random-agent",

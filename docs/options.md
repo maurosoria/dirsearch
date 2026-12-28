@@ -200,6 +200,7 @@ Options:
     --auth=CREDENTIAL   Authentication credential (e.g. user:password or
                         bearer token)
     --auth-type=TYPE    Authentication type (basic, digest, bearer, ntlm, jwt)
+    --verify-tls        Verify HTTPS server certificates and hostnames
     --cert-file=PATH    File contains client-side certificate
     --key-file=PATH     File contains client-side certificate private key
                         (unencrypted)

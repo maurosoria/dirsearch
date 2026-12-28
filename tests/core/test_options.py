@@ -8,6 +8,8 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from lib.controller.controller import Controller
+from lib.controller.run_resources import RunResources
+from lib.controller.session import SessionStore
 from lib.controller.session_snapshot import RunCheckpoint, SessionSnapshot
 from lib.controller.session_options import SessionOptions
 from lib.core.task_checkpoint import DictionaryCheckpoint, TaskCheckpoint
@@ -268,6 +270,53 @@ class TestOptions(TestCase):
                 parsed = parse_options()
 
         self.assertEqual(parsed["sqlite_commit_batch_size"], 25)
+
+    def test_verify_tls_accepts_cli_and_request_config(self):
+        for configured, flag, expected in ((False, False, False), (False, True, True), (True, False, True)):
+            with self.subTest(configured=configured, flag=flag), tempfile.TemporaryDirectory() as directory:
+                config = Path(directory, "config.ini")
+                config.write_text(f"[request]\nverify-tls = {configured}\n", encoding="utf-8")
+                args = ["dirsearch.py", "--wordlist-status", "-e", "php", "--config", str(config)]
+                if flag:
+                    args.append("--verify-tls")
+                with patch("sys.argv", args):
+                    self.assertIs(parse_options()["verify_tls"], expected)
+
+    def test_verify_tls_rejects_invalid_config_value(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory, "config.ini")
+            config.write_text("[request]\nverify-tls = invalid\n", encoding="utf-8")
+            args = ["dirsearch.py", "--wordlist-status", "-e", "php", "--config", str(config)]
+            output = io.StringIO()
+            with patch("sys.argv", args), redirect_stderr(output), self.assertRaises(SystemExit):
+                parse_options()
+        self.assertIn("[request] verify-tls must be a boolean", output.getvalue())
+
+    def test_resumed_session_keeps_requested_or_saved_tls_verification(self):
+        for current, saved, expected in (
+            (False, {}, False),
+            (False, {"verify_tls": True}, True),
+            (True, {"verify_tls": False}, True),
+        ):
+            with self.subTest(current=current, saved=saved):
+                controller = Controller({**self.options, "verify_tls": current})
+                controller.resources = RunResources(interface=Mock(), logger=Mock())
+                snapshot = SessionSnapshot(
+                    run=RunCheckpoint(0),
+                    task_checkpoint=TaskCheckpoint(DictionaryCheckpoint((), 0)),
+                    options=SessionOptions(saved),
+                )
+                with (
+                    patch.object(controller, "_refresh_terminal"),
+                    patch.object(controller, "_prepare_logging"),
+                    patch.object(controller, "_restore_session"),
+                    patch.object(controller, "_prepare_response_stores"),
+                    patch.object(controller, "_confirm_session_overwrite"),
+                    patch.object(SessionStore, "load", return_value=snapshot),
+                ):
+                    controller._import("saved.json")
+                self.assertIs(controller.config.request.verify_tls, expected)
+                self.assertIs(controller.session_options.to_options()["verify_tls"], expected)
 
     def test_sqlite_commit_batch_size_must_be_positive(self):
         for value in ("0", "-1"):

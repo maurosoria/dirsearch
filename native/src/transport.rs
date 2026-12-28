@@ -209,10 +209,11 @@ pub(crate) fn build_http_client(
     connection_routes: &ConnectionRoutes,
     network_interface: &str,
     connection_bound_auth: bool,
+    verify_tls: bool,
 ) -> Result<reqwest::Client, String> {
     let has_client_identity = client_identity.is_some();
     let mut builder = reqwest::Client::builder()
-        .danger_accept_invalid_certs(true)
+        .danger_accept_invalid_certs(!verify_tls)
         .default_headers(headers.clone())
         .redirect(if follow_redirects {
             let limited = reqwest::redirect::Policy::limited(max_redirects);

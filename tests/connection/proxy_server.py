@@ -479,6 +479,8 @@ class ForwardProxyHandler(BaseHTTPRequestHandler):
                     data = source.recv(65536)
                 except (BlockingIOError, ssl.SSLWantReadError):
                     continue
+                except OSError:
+                    return
                 if not data:
                     return
 

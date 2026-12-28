@@ -201,6 +201,13 @@ class PathPreservingSocketOptionsAdapter(SocketOptionsAdapter):
             }
         return manager
 
+    def cert_verify(self, conn, url, verify, cert):
+        # Requests checks the origin URL's scheme. A forward HTTPS proxy still
+        # needs certificate verification when the origin URL uses plain HTTP.
+        if verify and url.lower().startswith("http://") and conn.scheme == "https":
+            url = f"https://{conn.host}"
+        super().cert_verify(conn, url, verify, cert)
+
 
 def _is_requests_ssl_error(exc: Exception) -> bool:
     """Check if the exception is a requests-wrapped SSL error.
@@ -516,7 +523,7 @@ class Requester(BaseRequester):
 
         self.session = requests.Session()
         self.session.max_redirects = MAX_REDIRECTS
-        self.session.verify = False
+        self.session.verify = self.config.verify_tls
         self.session.cert = self._cert
 
         for scheme in ("http://", "https://"):
@@ -795,7 +802,7 @@ class AsyncRequester(BaseRequester):
         super().__init__(config, logger=logger)
 
         tpargs = {
-            "verify": False,
+            "verify": self.config.verify_tls,
             "cert": self._cert,
             "limits": httpx.Limits(max_connections=self.config.concurrency),
             "socket_options": self._socket_options,
@@ -875,8 +882,9 @@ class AsyncRequester(BaseRequester):
 
         if proxy.startswith("https://"):
             proxy_ssl_context = ssl.create_default_context()
-            proxy_ssl_context.check_hostname = False
-            proxy_ssl_context.verify_mode = ssl.CERT_NONE
+            if not self.config.verify_tls:
+                proxy_ssl_context.check_hostname = False
+                proxy_ssl_context.verify_mode = ssl.CERT_NONE
             return httpx.Proxy(proxy, ssl_context=proxy_ssl_context)
 
         return proxy
@@ -908,7 +916,7 @@ class AsyncRequester(BaseRequester):
     async def replay_request(self, path: str, proxy: str) -> AsyncResponse:
         if self.replay_session is None:
             transport = PathPreservingAsyncHTTPTransport(
-                verify=False,
+                verify=self.config.verify_tls,
                 cert=self._cert,
                 limits=httpx.Limits(max_connections=self.config.concurrency),
                 proxy=self.parse_proxy(proxy),

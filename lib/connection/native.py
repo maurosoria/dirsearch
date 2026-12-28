@@ -78,6 +78,13 @@ class NativeHTTPBackend:
 
         if version_error := get_native_extension_version_error(dirsearch_native):
             raise RequestException(version_error)
+        # A separately installed extension may predate this option. Never
+        # continue without verification when the user explicitly requested it.
+        if config.verify_tls and getattr(dirsearch_native, "TLS_SERVER_VERIFICATION", False) is not True:
+            raise RequestException(
+                "--verify-tls requires a native build with certificate verification. "
+                "Rebuild it with: dirsearch-build-native"
+            )
 
         self.config = config
         # Filters are supplied by orchestration, independently of request policy.
@@ -143,6 +150,8 @@ class NativeHTTPBackend:
             "network_interface": self.config.network_interface or "",
             "connection_overrides": self._ip_overrides.connection_overrides(),
         }
+        if self.config.verify_tls:
+            config["verify_tls"] = True
         if self._engine is None or config != self._engine_config:
             try:
                 self._engine = self._native.NativeHttpEngine(

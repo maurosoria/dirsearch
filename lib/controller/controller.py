@@ -315,7 +315,10 @@ class Controller:
             snapshot = session_store.load(session_file)
             # Keep the explicit session path so resume/overwrite works as expected.
             loaded_session_file = session_file
+            verify_tls = options.get("verify_tls", False)
             options.update(snapshot.options.to_options())
+            if verify_tls is True:
+                options["verify_tls"] = True
             options["urls"] = [task.target for task in snapshot.remaining_tasks]
             options["session_file"] = loaded_session_file
             validate_random_agent_headers(SimpleNamespace(**options))

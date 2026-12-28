@@ -49,6 +49,7 @@ struct NativeHttpEngineConfig {
     random_user_agents: Vec<String>,
     connection_overrides: ConnectionOverrideConfig,
     network_interface: String,
+    verify_tls: bool,
 }
 
 #[pymethods]
@@ -74,6 +75,7 @@ impl NativeHttpEngine {
         connection_overrides=Vec::new(),
         network_interface="".to_string(),
         session=None,
+        verify_tls=false,
     ))]
     fn new(
         concurrency: usize,
@@ -94,6 +96,7 @@ impl NativeHttpEngine {
         connection_overrides: ConnectionOverrideConfig,
         network_interface: String,
         session: Option<PyRef<'_, NativeHttpSession>>,
+        verify_tls: bool,
     ) -> PyResult<Self> {
         Self::from_config(
             NativeHttpEngineConfig {
@@ -114,6 +117,7 @@ impl NativeHttpEngine {
                 random_user_agents,
                 connection_overrides,
                 network_interface,
+                verify_tls,
             },
             session.as_deref().cloned().unwrap_or_default(),
         )
@@ -345,6 +349,7 @@ impl NativeHttpEngine {
                     connection_routes.as_ref(),
                     &config.network_interface,
                     connection_bound_auth,
+                    config.verify_tls,
                 )
             })
             .map_err(PyRuntimeError::new_err)?;
