@@ -56,3 +56,13 @@ class TestConfigParser(TestCase):
         self.assertEqual(config.safe_getlist("test", "list"), ["foo", "bar"])
         self.assertEqual(config.safe_getlist("test", "list2"), ["test"])
         self.assertEqual(config.safe_getlist("test", "list", default=["default"], allowed=("foo",)), ["default"])
+
+
+class TestConfigScalarList(TestCase):
+    def test_single_json_scalar_becomes_a_one_item_list(self):
+        config = ConfigParser()
+        config.read_string('[general]\nexclude-texts = "Not found"\nmatch-header = 404\n')
+
+        self.assertEqual(config.safe_getlist("general", "exclude-texts"), ["Not found"])
+        self.assertEqual(config.safe_getlist("general", "match-header"), ["404"])
+

@@ -99,10 +99,14 @@ class ConfigParser(configparser.ConfigParser):
         allowed: tuple[str, ...] | None = None,
     ) -> list[str]:
         try:
+            raw = super().get(section, option)
             try:
-                value = json.loads(super().get(section, option))
+                value = json.loads(raw)
             except json.decoder.JSONDecodeError:
-                value = [super().get(section, option)]
+                value = [raw]
+
+            if not isinstance(value, list):
+                value = [value if isinstance(value, str) else raw]
 
             if allowed and set(value) - set(allowed):
                 return default
