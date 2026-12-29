@@ -17,7 +17,7 @@
 #  Author: Mauro Soria
 
 from ipaddress import ip_network
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import SplitResult, urljoin, urlsplit, urlunsplit
 
 from lib.core.settings import STANDARD_PORTS
 from lib.utils.common import lstrip_once
@@ -36,11 +36,37 @@ def cidr_targets(value: str) -> list[str]:
     return [str(address) for address in network]
 
 
+def parse_port(parsed: SplitResult) -> int | None:
+    """Return the explicit port without relying on urlsplit().port.
+
+    Some Python 3.11 releases pass the port text to int(), which accepts
+    non-ASCII decimal digits such as fullwidth zero.
+    """
+    _, _, hostinfo = parsed.netloc.rpartition("@")
+    _, has_bracket, bracketed = hostinfo.partition("[")
+    if has_bracket:
+        port_text = bracketed.partition("]")[2].partition(":")[2]
+    else:
+        port_text = hostinfo.partition(":")[2]
+
+    if not port_text:
+        return None
+
+    if not (port_text.isascii() and port_text.isdigit()):
+        raise ValueError(f"Port could not be cast to integer value as {port_text!r}")
+
+    port = int(port_text)
+    if not 0 <= port <= 65535:
+        raise ValueError("Port out of range 0-65535")
+
+    return port
+
+
 def _origin(value: str) -> tuple[str, str, int | None] | None:
     try:
         parsed = urlsplit(value)
         hostname = parsed.hostname
-        port = parsed.port
+        port = parse_port(parsed)
     except ValueError:
         return None
 
