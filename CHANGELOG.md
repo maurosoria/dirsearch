@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Fixed `--raw` splitting inside the body when the headers use LF and the body contains a CRLF blank line.
 - Added opt-in backup discovery for matched files.
 
 - Split CLI help into common (`-h` / `--help`) and complete (`-hh` / `--help-all`) views.
