@@ -74,6 +74,14 @@ class TestRawRequestParser(TestCase):
             {"host": "example.com", "content-type": "application/octet-stream"},
         )
 
+    def test_lf_head_is_split_before_a_crlf_blank_line_in_the_body(self):
+        request = parse_raw_content(
+            b"POST /upload HTTP/1.1\nHost: example.com\n\n--x\r\n\r\nfile\r\n",
+        )
+
+        self.assertEqual(request.headers, {"host": "example.com"})
+        self.assertEqual(request.body, b"--x\r\n\r\nfile\r\n")
+
     def test_origin_form_requires_host_header(self):
         with self.assertRaises(InvalidRawRequest):
             parse_raw_content(b"GET /admin HTTP/1.1\r\n\r\n")

@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from urllib.parse import urlsplit, urlunsplit
 
@@ -45,9 +46,9 @@ def _raw_bytes(raw_content: str | bytes) -> bytes:
 
 
 def _split_head_body(raw_content: bytes) -> tuple[bytes, bytes | None]:
-    for separator in (b"\r\n\r\n", b"\n\n"):
-        if separator in raw_content:
-            return raw_content.split(separator, 1)
+    parts = re.split(rb"\r?\n\r?\n", raw_content, maxsplit=1)
+    if len(parts) == 2:
+        return parts[0], parts[1]
 
     return raw_content.strip(b"\r\n"), None
 
