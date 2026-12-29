@@ -81,6 +81,7 @@ from lib.parse.rawrequest import parse_raw
 from lib.parse.url import (
     clean_path,
     ensure_trailing_path_slash,
+    parse_port,
     same_origin_path,
 )
 from lib.report.manager import ReportManager
@@ -849,13 +850,13 @@ class Controller:
             raise InvalidURLException(f"Unsupported URI scheme: {parsed.scheme}")
 
         try:
-            port = parsed.port
+            port = parse_port(parsed)
         except ValueError as error:
             raise InvalidURLException(
                 f"Invalid port in target URL: {error}"
             ) from error
         # If no port is specified, set default (80, 443) based on the scheme
-        if not port:
+        if port is None:
             port = STANDARD_PORTS.get(parsed.scheme, None)
         elif not 0 < port < 65536:
             raise InvalidURLException(f"Invalid port number: {port}")

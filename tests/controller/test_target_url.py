@@ -167,7 +167,10 @@ class TestControllerTargetURL(TestCase):
             "http://example.test:-1/",
             "http://example.test:65536/",
             "http://example.test:０/",
+            "http://example.test:１２/",
+            "http://example.test:1０/",
             "http://[::1]:not-a-port/",
+            "http://[::1]:０/",
         )
 
         for request_backend in ("python", "native"):
@@ -180,6 +183,26 @@ class TestControllerTargetURL(TestCase):
                     with self.assertRaisesRegex(
                         InvalidURLException,
                         "Invalid port in target URL",
+                    ):
+                        self.controller.set_target(target)
+
+    def test_zero_port_raises_invalid_url_exception(self):
+        targets = (
+            "http://example.test:0/",
+            "http://example.test:000/",
+            "http://[::1]:0/",
+        )
+
+        for request_backend in ("python", "native"):
+            self.options["request_backend"] = request_backend
+            for target in targets:
+                with self.subTest(
+                    request_backend=request_backend,
+                    target=target,
+                ):
+                    with self.assertRaisesRegex(
+                        InvalidURLException,
+                        "Invalid port number: 0",
                     ):
                         self.controller.set_target(target)
 

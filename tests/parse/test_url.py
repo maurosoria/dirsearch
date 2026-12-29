@@ -17,6 +17,7 @@
 #  Author: Mauro Soria
 
 from unittest import TestCase
+from urllib.parse import urlsplit
 
 from lib.core.settings import DUMMY_URL
 from lib.parse.url import (
@@ -24,6 +25,7 @@ from lib.parse.url import (
     clean_path,
     ensure_trailing_path_slash,
     parse_path,
+    parse_port,
     same_origin,
     same_origin_path,
 )
@@ -62,6 +64,28 @@ class TestURLParsers(TestCase):
             "admin?existing=true",
         )
 
+    def test_parse_port_reads_explicit_ports_only(self):
+        self.assertIsNone(parse_port(urlsplit("https://example.com/path")))
+        self.assertIsNone(parse_port(urlsplit("https://example.com:/path")))
+        self.assertEqual(parse_port(urlsplit("https://example.com:8443/path")), 8443)
+        self.assertEqual(parse_port(urlsplit("https://user:pass@example.com:8443/")), 8443)
+        self.assertEqual(parse_port(urlsplit("https://[2001:db8::1]:8443/")), 8443)
+        self.assertIsNone(parse_port(urlsplit("https://[2001:db8::1]/")))
+
+    def test_parse_port_rejects_invalid_port_text(self):
+        for url in (
+            "https://example.com:not-a-port/",
+            "https://example.com:-1/",
+            "https://example.com:65536/",
+            "https://example.com:\uff10/",
+            "https://example.com:\uff11\uff12/",
+            "https://example.com:1\uff10/",
+            "https://[2001:db8::1]:\uff10/",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    parse_port(urlsplit(url))
+
     def test_same_origin_normalizes_host_case_and_default_ports(self):
         self.assertTrue(
             same_origin(
@@ -85,6 +109,7 @@ class TestURLParsers(TestCase):
             "https://example.com:444/path",
             "https://example.com:0/path",
             "https://example.com:invalid/path",
+            "https://example.com:\uff14\uff14\uff13/path",
             "https://[invalid/path",
         ):
             with self.subTest(url=url):
