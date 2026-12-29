@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Fixed a quoted or numeric single value in a config list option being split into characters or crashing.
 - Added opt-in backup discovery for matched files.
 
 - Split CLI help into common (`-h` / `--help`) and complete (`-hh` / `--help-all`) views.
