@@ -38,8 +38,14 @@ class MarkdownReport(FileReportMixin, BaseReport):
     @locked
     def save(self, file, result):
         elapsed_ms = int(result.elapsed * 1000) if result.elapsed else "-"
+        redirect = str(result.redirect)
+        # A relative path is rendered as Markdown text, not an autolink.
+        # Escape emphasis markers so rendered paths retain their literal names.
+        # Leave existing absolute URL / www autolinks unchanged.
+        if not redirect.lower().startswith(("http://", "https://", "www.")):
+            redirect = redirect.replace("_", r"\_").replace("*", r"\*")
         row = (
             f"{result.url} | {result.status} | {result.length} | "
-            f"{result.type} | {result.redirect} | {elapsed_ms}{NEW_LINE}"
+            f"{result.type} | {redirect} | {elapsed_ms}{NEW_LINE}"
         )
         self.append(file, row)
