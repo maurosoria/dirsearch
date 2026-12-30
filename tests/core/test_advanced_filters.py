@@ -173,6 +173,14 @@ class TestAdvancedFilters(TestCase):
             )
         )
 
+    def test_time_filters_reject_nan_inf_and_negative_values(self):
+        for value in (">nan", "<inf", ">-inf", ">-5", "nan"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    parse_time_filters(value)
+
+        self.assertEqual(parse_time_filters(">0,<100"), ((">", 0.0), ("<", 100.0)))
+
     def test_header_text_matcher_disables_auto_calibration(self):
         self.filter_options["auto_calibration"] = True
         self.filter_options["match_headers"] = ["x-result: found"]

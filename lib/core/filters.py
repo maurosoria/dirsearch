@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from types import MappingProxyType
 
@@ -83,9 +84,14 @@ def parse_time_filters(value: str | None) -> tuple[TimeFilter, ...]:
             operator, token = token[0], token[1:]
 
         try:
-            filters.append((operator, float(token)))
+            milliseconds = float(token)
         except ValueError as error:
             raise ValueError(f"Invalid time filter: {operator}{token}") from error
+
+        if not math.isfinite(milliseconds) or milliseconds < 0:
+            raise ValueError(f"Invalid time filter: {operator}{token}")
+
+        filters.append((operator, milliseconds))
 
     return tuple(filters)
 
