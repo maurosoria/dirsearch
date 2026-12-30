@@ -90,6 +90,7 @@
 - [ChrisJr404](https://github.com/ChrisJr404)
 - [liangzaihuanyv](https://github.com/liangzaihuanyv)
 - [Alpenj](https://github.com/Alpenj)
+- [Dhyey Patel](https://github.com/DhyeyPatel007)
 
 
 Special thanks to all the people who are named here!
